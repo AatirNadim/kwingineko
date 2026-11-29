@@ -8,7 +8,7 @@ The canonical website is <https://aatirnadim.dev/>. It is a single-page portfoli
 
 - [getMe](https://getme.aatirnadim.dev): Persistent, embeddable log-structured key-value storage engine in Go, with append-only storage, in-memory indexing, crash recovery, background compaction, SDKs, and an MCP server. [Source](https://github.com/AatirNadim/getMe) · [Technical write-up](https://techtom.hashnode.dev/building-getme-i)
 - [plan-parse](https://planparse.aatirnadim.dev): Terraform plan workbench for exploring dependency graphs and auditing change impact and replacement risk. [Source](https://github.com/AatirNadim/plan-parse)
-- [Pockets](https://pockets.aatirnadim.dev): Temporary, host-approved collaboration rooms with WebRTC audio, video, chat, and peer-to-peer file sharing. [Source](https://github.com/AatirNadim/pockets)
+- [Pockets](https://pockets.aatirnadim.dev): Temporary, host-approved rooms with WebRTC audio and video, selective chat, and files requested from their owners on demand. [Source](https://github.com/AatirNadim/pockets)
 
 ## Writing and profiles
 
