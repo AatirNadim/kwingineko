@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { X, Maximize2, Minimize2, Terminal, ShieldAlert, RotateCcw, Disc, Volume2, VolumeX, Pause, Play } from 'lucide-react';
+import TouchController from './TouchController.jsx';
+import { createDosTouchInput } from '../utils/dosTouchInput.js';
 import { retroGames } from '../data/games.js';
 import { getOrFetchBundle, releaseBundleUrl, formatBytes, prefetchBundle } from '../utils/arcadeCache.js';
 
@@ -45,6 +47,8 @@ function loadJsDos() {
 
 export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) {
   const mountRef = useRef(null);
+  const touchInputRef = useRef(null);
+  const [touchInput, setTouchInput] = useState(null);
   const dosInstanceRef = useRef(null);
   const activeBlobUrlRef = useRef(null);
   const [bootState, setBootState] = useState('idle'); // 'idle' | 'loading' | 'ready' | 'error'
@@ -66,6 +70,9 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
   const modalContainerRef = useRef(null);
 
   const cleanupDos = useCallback(async () => {
+    touchInputRef.current?.releaseAll();
+    touchInputRef.current = null;
+    setTouchInput(null);
     if (dosInstanceRef.current) {
       try {
         if (typeof dosInstanceRef.current.stop === 'function') {
@@ -109,6 +116,7 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
   const togglePause = useCallback(() => {
     if (dosInstanceRef.current && typeof dosInstanceRef.current.setPaused === 'function') {
       const nextPaused = !isPaused;
+      if (nextPaused) touchInputRef.current?.releaseAll();
       dosInstanceRef.current.setPaused(nextPaused);
       setIsPaused(nextPaused);
     }
@@ -234,6 +242,13 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
           autoStart: true,
           kiosk: true,
           renderAspect: '4/3',
+          onEvent: (event, ci) => {
+            if (!isMounted || event !== 'ci-ready' || typeof ci?.sendKeyEvent !== 'function') return;
+            touchInputRef.current?.releaseAll();
+            const input = createDosTouchInput(ci);
+            touchInputRef.current = input;
+            setTouchInput(input);
+          },
         });
 
         dosInstanceRef.current = instance;
@@ -286,7 +301,7 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
     >
       <div
         ref={modalContainerRef}
-        className="flex max-h-[96vh] w-full max-w-[860px] flex-col overflow-y-auto border border-line bg-surface shadow-[8px_8px_0_rgba(0,0,0,0.7)]"
+        className="flex max-h-[96dvh] w-full max-w-[860px] flex-col overflow-y-auto border border-line bg-surface shadow-[8px_8px_0_rgba(0,0,0,0.7)]"
       >
         {/* Retro Window Chrome Title Bar */}
         <div className="flex min-h-[44px] items-center justify-between border-b border-line bg-[#292a25] px-2.5 sm:px-4 font-mono text-[10px] tracking-wider text-muted gap-2">
@@ -399,7 +414,7 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
         </div>
 
         {/* Emulation Viewport Area with Recessed CRT Bezel */}
-        <div className="relative flex min-h-[260px] max-h-[60vh] w-full flex-1 items-center justify-center overflow-hidden border-b border-[#21221b] bg-black shadow-[inset_0_0_30px_rgba(0,0,0,0.9)] sm:min-h-[380px] md:min-h-[460px]">
+        <div className="relative flex min-h-[180px] max-h-[60vh] w-full flex-1 items-center justify-center overflow-hidden border-b border-[#21221b] bg-black shadow-[inset_0_0_30px_rgba(0,0,0,0.9)] sm:min-h-[380px] md:min-h-[460px]">
           {/* Subtle CRT top bezel badge */}
           <div
             aria-hidden="true"
@@ -582,6 +597,8 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
             </div>
           )}
         </div>
+
+        <TouchController key={game.id + ':' + reloadKey} gameId={game.id} input={touchInput} enabled={bootState === 'ready' && !isPaused} />
 
         {/* Bottom Controls Strip & Lore Reference */}
         <div className="border-t border-line bg-[#1e1f1c] px-3 py-2.5 sm:px-4">
