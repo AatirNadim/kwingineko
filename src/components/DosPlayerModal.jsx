@@ -598,11 +598,11 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
           )}
         </div>
 
-        <TouchController key={game.id + ':' + reloadKey} gameId={game.id} input={touchInput} enabled={bootState === 'ready' && !isPaused} />
+        <TouchController key={game.id + ':' + reloadKey} gameId={game.id} controls={game.controls} input={touchInput} enabled={bootState === 'ready' && !isPaused} />
 
         {/* Bottom Controls Strip & Lore Reference */}
         <div className="border-t border-line bg-[#1e1f1c] px-3 py-2.5 sm:px-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#303129] pb-2 font-mono text-[9.5px] text-[#b5b3a3]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#303129] pb-2 font-mono text-[9.5px] text-[#b5b3a3] [@media(any-pointer:coarse)]:hidden">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-bold text-lime">CONTROLS:</span>
               {game.controls && game.controls.length > 0 ? (
