@@ -22,8 +22,7 @@ export default function TouchController({ gameId, input, enabled, controls = [] 
   },[input,enabled,touch,gameId]);
   if (!touch || !profile) return null;
   const ready=enabled && !!input;
-  const primary=profile.actions.slice(0,4);
-  const secondary=[...profile.actions.slice(4),...profile.extra];
+  const { primary, secondary } = profile;
   const togglePanel=name=>{input?.releaseAll();track.current.clear();setActive({});setPanel(old=>old===name?null:name);};
   const release=e=>{
     input?.release(e.pointerId);
@@ -60,7 +59,7 @@ export default function TouchController({ gameId, input, enabled, controls = [] 
         onPointerUp={e=>track.current.delete(e.pointerId)} onPointerCancel={e=>track.current.delete(e.pointerId)} onLostPointerCapture={e=>track.current.delete(e.pointerId)}>
         DRAG TO MOVE MOUSE
       </div>:<div className="grid shrink-0 grid-cols-3 gap-1">{profile.movement.map(renderButton)}</div>}
-      <div className="grid flex-1 grid-cols-2 gap-1">{primary.map(b=>renderButton(b))}</div>
+      <div className="grid min-w-0 flex-1 grid-cols-2 gap-1">{primary.map(b=>renderButton(b))}</div>
     </div>
     {panel==='more'&&<div className="mt-2 grid max-h-[30dvh] grid-cols-3 gap-1 overflow-y-auto overscroll-contain">{secondary.map((b,i)=><div key={i}>{renderButton(b)}</div>)}</div>}
     {panel==='keys'&&<div className="mt-2 max-h-[30dvh] overflow-y-auto overscroll-contain border border-line p-2 text-[11px] text-muted"><p className="mb-2 text-lime">KEYBOARD REFERENCE</p><dl className="grid gap-2">{controls.map((ctrl,i)=><div key={i} className="flex flex-wrap justify-between gap-x-3"><dt className="text-yellow">{ctrl.key}</dt><dd>{ctrl.action}</dd></div>)}</dl></div>}
