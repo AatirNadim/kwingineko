@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { X, Maximize2, Minimize2, Terminal, ShieldAlert, RotateCcw, Disc, Volume2, VolumeX, Pause, Play } from 'lucide-react';
+import TouchController from './TouchController.jsx';
+import { createDosTouchInput } from '../utils/dosTouchInput.js';
 import { retroGames } from '../data/games.js';
 import { getOrFetchBundle, releaseBundleUrl, formatBytes, prefetchBundle } from '../utils/arcadeCache.js';
 
@@ -45,6 +47,8 @@ function loadJsDos() {
 
 export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) {
   const mountRef = useRef(null);
+  const touchInputRef = useRef(null);
+  const [touchInput, setTouchInput] = useState(null);
   const dosInstanceRef = useRef(null);
   const activeBlobUrlRef = useRef(null);
   const [bootState, setBootState] = useState('idle'); // 'idle' | 'loading' | 'ready' | 'error'
@@ -60,12 +64,18 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
   });
   const [errorMessage, setErrorMessage] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenAvailable, setFullscreenAvailable] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [selectedGameId, setSelectedGameId] = useState('');
   const [isMuted, setIsMuted] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const modalContainerRef = useRef(null);
 
   const cleanupDos = useCallback(async () => {
+    touchInputRef.current?.releaseAll();
+    touchInputRef.current = null;
+    setTouchInput(null);
     if (dosInstanceRef.current) {
       try {
         if (typeof dosInstanceRef.current.stop === 'function') {
@@ -109,6 +119,7 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
   const togglePause = useCallback(() => {
     if (dosInstanceRef.current && typeof dosInstanceRef.current.setPaused === 'function') {
       const nextPaused = !isPaused;
+      if (nextPaused) touchInputRef.current?.releaseAll();
       dosInstanceRef.current.setPaused(nextPaused);
       setIsPaused(nextPaused);
     }
@@ -134,6 +145,22 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
     [cleanupDos, game?.id, onGameChange]
   );
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const syncFullscreen = () => {
+      setFullscreenAvailable(Boolean(document.fullscreenEnabled && modalContainerRef.current?.requestFullscreen));
+      setIsFullscreen(document.fullscreenElement === modalContainerRef.current);
+    };
+    syncFullscreen();
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, [isOpen]);
+
+  useEffect(() => {
+    setSelectedGameId(game?.id || '');
+    setSwitcherOpen(false);
+  }, [game?.id, isOpen]);
+
   // Lock body scroll when modal is active
   useEffect(() => {
     if (!isOpen) return;
@@ -154,7 +181,7 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
     if (!isOpen) return;
 
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !document.pointerLockElement) {
+      if (e.key === 'Escape' && !document.pointerLockElement && !document.fullscreenElement) {
         handleClose();
       }
     };
@@ -234,6 +261,13 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
           autoStart: true,
           kiosk: true,
           renderAspect: '4/3',
+          onEvent: (event, ci) => {
+            if (!isMounted || event !== 'ci-ready' || typeof ci?.sendKeyEvent !== 'function') return;
+            touchInputRef.current?.releaseAll();
+            const input = createDosTouchInput(ci);
+            touchInputRef.current = input;
+            setTouchInput(input);
+          },
         });
 
         dosInstanceRef.current = instance;
@@ -259,10 +293,10 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
 
   const toggleFullscreen = () => {
     if (!modalContainerRef.current) return;
-    if (!document.fullscreenElement) {
-      modalContainerRef.current.requestFullscreen?.().then(() => setIsFullscreen(true)).catch(() => {});
-    } else {
-      document.exitFullscreen?.().then(() => setIsFullscreen(false)).catch(() => {});
+    if (document.fullscreenElement === modalContainerRef.current) {
+      document.exitFullscreen().catch(() => {});
+    } else if (!document.fullscreenElement && fullscreenAvailable) {
+      modalContainerRef.current.requestFullscreen().catch(() => {});
     }
   };
 
@@ -286,17 +320,18 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
     >
       <div
         ref={modalContainerRef}
-        className="flex max-h-[96vh] w-full max-w-[860px] flex-col overflow-y-auto border border-line bg-surface shadow-[8px_8px_0_rgba(0,0,0,0.7)]"
+        className="flex max-h-[96dvh] w-full max-w-[860px] flex-col overflow-y-auto border border-line bg-surface shadow-[8px_8px_0_rgba(0,0,0,0.7)]"
       >
+        <span id="dos-player-title" className="sr-only">Aatir's Arcade: {game.title}</span>
         {/* Retro Window Chrome Title Bar */}
-        <div className="flex min-h-[44px] items-center justify-between border-b border-line bg-[#292a25] px-2.5 sm:px-4 font-mono text-[10px] tracking-wider text-muted gap-2">
+        <div className="relative flex min-h-[44px] items-center justify-between border-b border-line bg-[#292a25] px-2.5 sm:px-4 font-mono text-[10px] tracking-wider text-muted gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <Terminal size={14} className="shrink-0 text-lime" />
-            <span className="font-bold text-yellow uppercase tracking-widest shrink-0 text-[10.5px] sm:text-xs">
+            <span className="hidden font-bold text-yellow uppercase tracking-widest shrink-0 text-[10.5px] sm:inline sm:text-xs">
               AATIR'S ARCADE
             </span>
             <span className="text-[#55564c] hidden sm:inline">//</span>
-            <span id="dos-player-title" className="truncate font-semibold text-ink hidden sm:inline">
+            <span className="truncate font-semibold text-ink hidden sm:inline">
               C:\GAMES\{game.cartridgeCode || game.id.toUpperCase()}\{game.executable}
             </span>
             <span className="hidden items-center gap-1.5 border border-[#3e4034] bg-[#1e1f1c] px-2 py-0.5 text-[9.5px] text-lime md:inline-flex">
@@ -306,6 +341,16 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSwitcherOpen((open) => !open)}
+              aria-label="Choose another game"
+              aria-expanded={switcherOpen}
+              aria-controls="mobile-game-switcher"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-[#444639] bg-[#1e1f1c] text-yellow focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow sm:hidden"
+            >
+              <Disc size={15} />
+            </button>
             <button
               type="button"
               onClick={togglePause}
@@ -346,7 +391,7 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
               <RotateCcw size={13} />
               <span className="hidden sm:inline">RELOAD</span>
             </button>
-            <button
+            {fullscreenAvailable && <button
               type="button"
               onClick={toggleFullscreen}
               aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
@@ -354,7 +399,7 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border border-[#444639] bg-[#1e1f1c] text-muted transition-colors hover:border-yellow hover:text-yellow focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow"
             >
               {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-            </button>
+            </button>}
             <button
               type="button"
               onClick={handleClose}
@@ -365,10 +410,22 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
               <span className="hidden sm:inline">EXIT [ESC]</span>
             </button>
           </div>
+          {switcherOpen && (
+            <div id="mobile-game-switcher" className="absolute right-2 top-full z-30 mt-1 w-[min(20rem,calc(100vw-2rem))] border border-line bg-[#1e1f1c] p-3 shadow-[4px_4px_0_rgba(0,0,0,0.7)] sm:hidden">
+              <label htmlFor="mobile-game-select" className="mb-2 block text-[11px] font-bold tracking-wider text-yellow">CHOOSE A GAME</label>
+              <select id="mobile-game-select" value={selectedGameId} onChange={(event) => setSelectedGameId(event.target.value)} className="min-h-[44px] w-full border border-[#444639] bg-[#141512] px-2 text-xs text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow">
+                {retroGames.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+              </select>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-[10px] leading-snug text-muted">Switching ends the current session.</span>
+                <button type="button" disabled={selectedGameId === game.id} onClick={() => { const nextGame = retroGames.find((item) => item.id === selectedGameId); if (nextGame) { setSwitcherOpen(false); handleSwitchGame(nextGame); } }} className="min-h-[44px] shrink-0 border border-lime bg-lime/15 px-3 text-[11px] font-bold text-lime disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow">SWITCH</button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* In-Player ROM Quick-Switcher Strip */}
-        <div className="flex items-center justify-between border-b border-[#2d2e27] bg-[#1b1c18] px-3 py-1.5 font-mono text-[9.5px] text-muted overflow-x-auto gap-2">
+        <div className="hidden items-center justify-between border-b border-[#2d2e27] bg-[#1b1c18] px-3 py-1.5 font-mono text-[9.5px] text-muted overflow-x-auto gap-2 sm:flex">
           <span className="shrink-0 flex items-center gap-1 text-[#88846f]">
             <Disc size={11} className="text-yellow" />
             <span>SWITCH ROM:</span>
@@ -383,7 +440,7 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
                   onClick={() => handleSwitchGame(g)}
                   onMouseEnter={() => prefetchBundle(g.bundleUrl)}
                   onFocus={() => prefetchBundle(g.bundleUrl)}
-                  className={`relative px-2 py-1 border text-[9px] transition-all font-mono min-h-[34px] sm:min-h-[28px] touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow focus-visible:outline-offset-1 ${
+                  className={`relative px-2 py-1 border text-[9px] transition-all font-mono min-h-[44px] sm:min-h-[28px] touch-manipulation focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow focus-visible:outline-offset-1 ${
                     isCurrent
                       ? 'border-lime bg-lime/20 text-lime font-bold shadow-[0_0_6px_#a6e22e30]'
                       : 'border-[#383a30] bg-[#22231e] text-[#a09e8e] hover:border-[#5a5c4d] hover:text-ink'
@@ -399,7 +456,7 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
         </div>
 
         {/* Emulation Viewport Area with Recessed CRT Bezel */}
-        <div className="relative flex min-h-[260px] max-h-[60vh] w-full flex-1 items-center justify-center overflow-hidden border-b border-[#21221b] bg-black shadow-[inset_0_0_30px_rgba(0,0,0,0.9)] sm:min-h-[380px] md:min-h-[460px]">
+        <div className="relative flex min-h-[180px] max-h-[60vh] w-full flex-1 items-center justify-center overflow-hidden border-b border-[#21221b] bg-black shadow-[inset_0_0_30px_rgba(0,0,0,0.9)] sm:min-h-[380px] md:min-h-[460px]">
           {/* Subtle CRT top bezel badge */}
           <div
             aria-hidden="true"
@@ -583,9 +640,11 @@ export default function DosPlayerModal({ isOpen, onClose, game, onGameChange }) 
           )}
         </div>
 
+        <TouchController key={game.id + ':' + reloadKey} gameId={game.id} controls={game.controls} input={touchInput} enabled={bootState === 'ready' && !isPaused} />
+
         {/* Bottom Controls Strip & Lore Reference */}
-        <div className="border-t border-line bg-[#1e1f1c] px-3 py-2.5 sm:px-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#303129] pb-2 font-mono text-[9.5px] text-[#b5b3a3]">
+        <div className="border-t border-line bg-[#1e1f1c] px-3 py-2.5 sm:px-4 [@media(any-pointer:coarse)]:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#303129] pb-2 font-mono text-[9.5px] text-[#b5b3a3] [@media(any-pointer:coarse)]:hidden">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-bold text-lime">CONTROLS:</span>
               {game.controls && game.controls.length > 0 ? (
