@@ -39,7 +39,7 @@ export default function TouchController({ gameId, input, enabled, controls = [] 
       }}
       onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
       onContextMenu={e=>e.preventDefault()}
-      className={'min-h-[44px] min-w-[44px] touch-none select-none border px-2 py-1 font-mono text-[10px] font-bold disabled:opacity-40 '+(Object.values(active).includes(b.label)?'border-lime bg-lime/20 text-lime':'border-[#444639] bg-[#292a25] text-yellow')}
+      className={'min-h-[44px] min-w-[44px] touch-none select-none border px-2 py-1 font-mono text-[10px] font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow disabled:opacity-40 '+(Object.values(active).includes(b.label)?'border-lime bg-lime/20 text-lime':'border-[#444639] bg-[#292a25] text-yellow')}
       style={i!==undefined?{gridColumn:[2,1,2,3][i],gridRow:[1,2,2,2][i]}:undefined}>
       {b.label}
     </button>
@@ -61,7 +61,7 @@ export default function TouchController({ gameId, input, enabled, controls = [] 
       </div>:<div className="grid shrink-0 grid-cols-3 gap-1">{profile.movement.map(renderButton)}</div>}
       <div className="grid min-w-0 flex-1 grid-cols-2 gap-1">{primary.map(b=>renderButton(b))}</div>
     </div>
-    {panel==='more'&&<div className="mt-2 grid max-h-[30dvh] grid-cols-3 gap-1 overflow-y-auto overscroll-contain">{secondary.map((b,i)=><div key={i}>{renderButton(b)}</div>)}</div>}
+    {panel==='more'&&<div className="mt-2 grid max-h-[30dvh] grid-cols-3 gap-1 overflow-y-auto overscroll-contain">{secondary.map(b=>renderButton(b))}</div>}
     {panel==='keys'&&<div className="mt-2 max-h-[30dvh] overflow-y-auto overscroll-contain border border-line p-2 text-[11px] text-muted"><p className="mb-2 text-lime">KEYBOARD REFERENCE</p><dl className="grid gap-2">{controls.map((ctrl,i)=><div key={i} className="flex flex-wrap justify-between gap-x-3"><dt className="text-yellow">{ctrl.key}</dt><dd>{ctrl.action}</dd></div>)}</dl></div>}
   </section>;
 }
