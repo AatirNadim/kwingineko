@@ -10,13 +10,15 @@ export function initConsoleEasterEgg({ onToggleCrt, onLaunchArcade, onOpenCompos
   if (window.__AATIR_CONSOLE_INITIALIZED__) return;
   window.__AATIR_CONSOLE_INITIALIZED__ = true;
 
-  const asciiBanner = `
-    _    _  _____ ___ ____     _   _    _    ____ ___ __  __ 
-   / \\  / \\|_   _|_ _|  _ \\   | \\ | |  / \\  |  _ \\_ _|  \\/  |
-  / _ \\/ _ \\ | |  | || |_) |  |  \\| | / _ \\ | | | | || |\\/| |
- / ___ / ___ \\| |  | ||  _ <   | |\\  |/ ___ \\| |_| | || |  | |
-/_/   /_/   \\_|_| |___|_| \\_\\  |_| \\_/_/   \\_|____/___|_|  |_|
-`;
+  // Keep the artwork literal so backslashes and column spacing stay intact.
+  const bannerLines = String.raw`    _        _  _____ ___ ____    _   _    _    ____ ___ __  __
+   / \      / \|_   _|_ _|  _ \  | \ | |  / \  |  _ \_ _|  \/  |
+  / _ \    / _ \ | |  | || |_) | |  \| | / _ \ | | | | || |\/| |
+ / ___ \  / ___ \| |  | ||  _ <  | |\  |/ ___ \| |_| | || |  | |
+/_/   \_\/_/   \_\_| |___|_| \_\ |_| \_/_/   \_\____/___|_|  |_|`.split('\n');
+  const bannerWidth = Math.max(...bannerLines.map(line => line.length));
+  // Firefox pads only the ends of a multiline inline span; spaces inset every row.
+  const asciiBanner = bannerLines.map(line => `  ${line.padEnd(bannerWidth)}  `).join('\n');
 
   const bannerStyle = [
     'color: #a6e22e',
@@ -24,7 +26,8 @@ export function initConsoleEasterEgg({ onToggleCrt, onLaunchArcade, onOpenCompos
     'font-family: monospace',
     'font-size: 11px',
     'font-weight: bold',
-    'padding: 8px 12px',
+    'white-space: pre',
+    'padding: 0',
     'line-height: 1.2',
   ].join(';');
 

@@ -62,63 +62,91 @@ const CRUMB_PARTICLES = [
  * Completely self-contained: zero external network assets.
  */
 let audioCtxInstance = null;
+let crackBufferPromise = null;
+let crackBufferSampleRate = null;
 
-function playCrackSound() {
+function getCrackBuffer(sampleRate) {
+  if (crackBufferPromise && crackBufferSampleRate === sampleRate) {
+    return crackBufferPromise;
+  }
+
+  const OfflineAudioCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const renderContext = new OfflineAudioCtx(1, Math.ceil(sampleRate * 0.085), sampleRate);
+  const now = 0;
+
+  // Render the original synth unchanged, on an offline timeline starting at zero.
+  // 1. Noise burst (crunch / crumble)
+  const bufferSize = renderContext.sampleRate * 0.085; // 85ms
+  const buffer = renderContext.createBuffer(1, bufferSize, renderContext.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * 0.65;
+  }
+  const noise = renderContext.createBufferSource();
+  noise.buffer = buffer;
+
+  const filter = renderContext.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(1300, now);
+  filter.frequency.exponentialRampToValueAtTime(320, now + 0.085);
+  filter.Q.setValueAtTime(2.8, now);
+
+  const noiseGain = renderContext.createGain();
+  noiseGain.gain.setValueAtTime(0.28, now);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+
+  noise.connect(filter);
+  filter.connect(noiseGain);
+  noiseGain.connect(renderContext.destination);
+
+  // 2. High snap chirp (crisp snap)
+  const osc = renderContext.createOscillator();
+  const oscGain = renderContext.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(760, now);
+  osc.frequency.exponentialRampToValueAtTime(140, now + 0.055);
+
+  oscGain.gain.setValueAtTime(0.22, now);
+  oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+  osc.connect(oscGain);
+  oscGain.connect(renderContext.destination);
+
+  noise.start(now);
+  osc.start(now);
+  noise.stop(now + 0.085);
+  osc.stop(now + 0.055);
+
+  crackBufferSampleRate = sampleRate;
+  crackBufferPromise = renderContext.startRendering().catch((error) => {
+    crackBufferPromise = null;
+    throw error;
+  });
+  return crackBufferPromise;
+}
+
+async function playCrackSound() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!audioCtxInstance) {
+    if (!AudioCtx) return false;
+    if (!audioCtxInstance || audioCtxInstance.state === 'closed') {
       audioCtxInstance = new AudioCtx();
     }
-    if (audioCtxInstance.state === 'suspended') {
-      audioCtxInstance.resume();
-    }
+    const context = audioCtxInstance;
+    // Start unlocking audio within the click event, before waiting for the render.
+    const ready = context.state === 'running' ? Promise.resolve() : context.resume();
+    const [, buffer] = await Promise.all([ready, getCrackBuffer(context.sampleRate)]);
 
-    const now = audioCtxInstance.currentTime;
-
-    // 1. Noise burst (crunch / crumble)
-    const bufferSize = audioCtxInstance.sampleRate * 0.085; // 85ms
-    const buffer = audioCtxInstance.createBuffer(1, bufferSize, audioCtxInstance.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * 0.65;
-    }
-    const noise = audioCtxInstance.createBufferSource();
-    noise.buffer = buffer;
-
-    const filter = audioCtxInstance.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1300, now);
-    filter.frequency.exponentialRampToValueAtTime(320, now + 0.085);
-    filter.Q.setValueAtTime(2.8, now);
-
-    const noiseGain = audioCtxInstance.createGain();
-    noiseGain.gain.setValueAtTime(0.28, now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
-
-    noise.connect(filter);
-    filter.connect(noiseGain);
-    noiseGain.connect(audioCtxInstance.destination);
-
-    // 2. High snap chirp (crisp snap)
-    const osc = audioCtxInstance.createOscillator();
-    const oscGain = audioCtxInstance.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(760, now);
-    osc.frequency.exponentialRampToValueAtTime(140, now + 0.055);
-
-    oscGain.gain.setValueAtTime(0.22, now);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-
-    osc.connect(oscGain);
-    oscGain.connect(audioCtxInstance.destination);
-
-    noise.start(now);
-    osc.start(now);
-    noise.stop(now + 0.085);
-    osc.stop(now + 0.055);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.onended = () => source.disconnect();
+    // Let the buffer play its full duration. Firefox can process short absolute
+    // start/stop schedules late, after the sound's envelope has already decayed.
+    source.start();
+    return true;
   } catch {
-    /* AudioContext failure is gracefully tolerated (e.g. strict autoplay policy) */
+    return false;
   }
 }
 
@@ -228,6 +256,7 @@ export default function FortuneWidget({
   const [isCracking, setIsCracking] = useState(false);
   const [crackCount, setCrackCount] = useState(0);
   const [showCrumbs, setShowCrumbs] = useState(false);
+  const [soundError, setSoundError] = useState(false);
   const crackingTimeout = useRef(null);
   const crumbsTimeout = useRef(null);
 
@@ -235,7 +264,8 @@ export default function FortuneWidget({
     if (isCracking) return;
 
     if (soundEnabled) {
-      playCrackSound();
+      setSoundError(false);
+      playCrackSound().then((played) => setSoundError(!played));
     }
 
     // Generate slip identifiers
@@ -282,6 +312,12 @@ export default function FortuneWidget({
       crack();
     }
   };
+
+  useEffect(() => {
+    if (!soundEnabled) {
+      setSoundError(false);
+    }
+  }, [soundEnabled]);
 
   useEffect(() => {
     return () => {
@@ -338,6 +374,12 @@ export default function FortuneWidget({
           )}
         </button>
       </div>
+
+      {soundEnabled && soundError && (
+        <p role="status" className="px-2.5 py-1 font-mono text-[10px] text-yellow">
+          Sound couldn’t play. Check your browser’s audio permissions and try again.
+        </p>
+      )}
 
       {/* Cookie Stage Display */}
       <div className="relative flex flex-col items-center justify-center bg-surface-well px-3 py-3 overflow-hidden">
