@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronRight, SlidersHorizontal } from 'lucide-react';
 import readingConfig from '../reading.config.json';
 import DeskCompanion from './DeskCompanion.jsx';
 import FortuneWidget from './FortuneWidget.jsx';
@@ -11,7 +12,13 @@ export default function PersonalSidebar({
   onToggleFollow,
   catStatus,
   catHungry,
+  catAppearance,
   onFeedCat,
+  onOpenSettings,
+  cookieSound,
+  onCookieSoundChange,
+  onLuckyHex,
+  reducedMotion,
 }) {
   const [selectedTopicIds, setSelectedTopicIds] = useState(() => {
     try {
@@ -45,6 +52,20 @@ export default function PersonalSidebar({
 
   return (
     <aside className="grid content-start gap-5 sm:grid-cols-2 lg:grid-cols-1 lg:gap-6 pt-1">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        data-workstation-settings-trigger
+        onClick={onOpenSettings}
+        className="group hidden min-h-[46px] w-full items-center gap-2.5 border border-line bg-surface px-2.5 text-left font-mono text-[11px] text-ink shadow-panel transition-colors hover:border-lime/60 hover:bg-surface-well focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow lg:flex"
+      >
+        <span className="grid h-7 w-7 shrink-0 place-items-center border border-line-subtle bg-surface-well text-lime group-hover:border-lime/40">
+          <SlidersHorizontal size={14} aria-hidden="true" />
+        </span>
+        <span className="flex-1">Workstation settings</span>
+        <ChevronRight size={14} className="shrink-0 text-muted group-hover:text-lime" aria-hidden="true" />
+      </button>
+
       {/* Direct Navigation & External Profiles */}
       <SocialLinks />
 
@@ -57,7 +78,12 @@ export default function PersonalSidebar({
       />
 
       {/* Fortune Cookie Workstation Oracle */}
-      <FortuneWidget />
+      <FortuneWidget
+        soundEnabled={cookieSound}
+        onToggleSound={onCookieSoundChange}
+        onLuckyHex={onLuckyHex}
+        reducedMotion={reducedMotion}
+      />
 
       {/* Desk Companion (Positioned safely below hero particle portrait) */}
       <DeskCompanion
@@ -65,6 +91,7 @@ export default function PersonalSidebar({
         onToggleFollow={onToggleFollow}
         catStatus={catStatus}
         hungry={catHungry}
+        appearance={catAppearance}
         onFeed={onFeedCat}
       />
 

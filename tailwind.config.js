@@ -1,26 +1,14 @@
+import plugin from 'tailwindcss/plugin.js';
+import { colorChannels, DEFAULT_THEME_COLORS } from './src/workstationThemes.js';
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
-      colors: {
-        canvas: '#171814',
-        surface: '#1e1f1c',
-        'surface-card': '#20211e',
-        'surface-inset': '#141512',
-        'surface-well': '#242520',
-        focus: '#414339',
-        line: '#45463e',
-        'line-subtle': '#36372f',
-        ink: '#f8f8f2',
-        'ink-secondary': '#d6d4c5',
-        muted: '#b4b19e',
-        'muted-dim': '#88846f',
-        pink: '#f92672',
-        lime: '#a6e22e',
-        yellow: '#e6db74',
-        violet: '#ae81ff',
-      },
+      colors: Object.fromEntries(
+        Object.keys(DEFAULT_THEME_COLORS).map((token) => [token, `rgb(var(--${token}) / <alpha-value>)`]),
+      ),
       fontFamily: {
         display: ['IBM Plex Sans', 'Noto Sans Devanagari', 'Noto Sans JP', 'sans-serif'],
         mono: ['IBM Plex Mono', 'monospace'],
@@ -33,5 +21,11 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [plugin(({ addBase }) => {
+    addBase({
+      ':root': Object.fromEntries(
+        Object.entries(DEFAULT_THEME_COLORS).map(([token, hex]) => [`--${token}`, colorChannels(hex).join(' ')]),
+      ),
+    });
+  })],
 };

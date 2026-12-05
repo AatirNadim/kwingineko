@@ -216,40 +216,20 @@ function CookiePixelArt({ isCracked, isCracking, showCrumbs }) {
   );
 }
 
-export default function FortuneWidget() {
+export default function FortuneWidget({
+  soundEnabled = true,
+  onToggleSound,
+  reducedMotion = false,
+  onLuckyHex,
+}) {
   const [fortune, setFortune] = useState(null);
   const [slipId, setSlipId] = useState('');
   const [timestamp, setTimestamp] = useState('');
   const [isCracking, setIsCracking] = useState(false);
   const [crackCount, setCrackCount] = useState(0);
   const [showCrumbs, setShowCrumbs] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(() => {
-    try {
-      const stored = window.localStorage.getItem('fortune_cookie_sfx');
-      return stored !== 'false';
-    } catch {
-      return true;
-    }
-  });
-
   const crackingTimeout = useRef(null);
   const crumbsTimeout = useRef(null);
-
-  // Check user system preference for reduced motion
-  const isReducedMotion = () => {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
-  };
-
-  const toggleSound = () => {
-    const next = !soundEnabled;
-    setSoundEnabled(next);
-    try {
-      window.localStorage.setItem('fortune_cookie_sfx', String(next));
-    } catch {
-      /* Handled */
-    }
-  };
 
   const crack = () => {
     if (isCracking) return;
@@ -257,8 +237,6 @@ export default function FortuneWidget() {
     if (soundEnabled) {
       playCrackSound();
     }
-
-    const reduced = isReducedMotion();
 
     // Generate slip identifiers
     const randomSeq = Math.floor(1000 + Math.random() * 9000);
@@ -268,12 +246,18 @@ export default function FortuneWidget() {
       now.getUTCMinutes()
     ).padStart(2, '0')} UTC`;
 
-    if (reduced) {
+    const revealFortune = () => {
       const nextFortune = getNextFortune(fortune?.id);
       setFortune(nextFortune);
       setSlipId(newSlipId);
       setTimestamp(timeStr);
       setCrackCount((c) => c + 1);
+      setIsCracking(false);
+      onLuckyHex?.(nextFortune.luckyHex);
+    };
+
+    if (reducedMotion) {
+      revealFortune();
       return;
     }
 
@@ -284,14 +268,7 @@ export default function FortuneWidget() {
     window.clearTimeout(crackingTimeout.current);
     window.clearTimeout(crumbsTimeout.current);
 
-    crackingTimeout.current = window.setTimeout(() => {
-      const nextFortune = getNextFortune(fortune?.id);
-      setFortune(nextFortune);
-      setSlipId(newSlipId);
-      setTimestamp(timeStr);
-      setCrackCount((c) => c + 1);
-      setIsCracking(false);
-    }, 260);
+    crackingTimeout.current = window.setTimeout(revealFortune, 260);
 
     // Fade out crumb burst after 400ms
     crumbsTimeout.current = window.setTimeout(() => {
@@ -343,7 +320,7 @@ export default function FortuneWidget() {
         {/* SFX Audio Toggle */}
         <button
           type="button"
-          onClick={toggleSound}
+          onClick={() => onToggleSound?.(!soundEnabled)}
           aria-pressed={soundEnabled}
           aria-label={soundEnabled ? 'Mute fortune cookie audio' : 'Enable fortune cookie audio'}
           className="flex min-h-[26px] touch-manipulation items-center gap-1 border border-line-subtle bg-surface-card px-2 py-0.5 text-[9px] text-muted hover:border-yellow hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow transition-colors"

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Monitor, X, Sparkles } from 'lucide-react';
 
 const KONAMI_SEQUENCE = [
@@ -62,42 +62,26 @@ function playRetroChime() {
   }
 }
 
-export default function CrtOverlay({ active, onToggle }) {
+export default function CrtOverlay({ active, onToggle, reducedMotion = false }) {
   const [toastMessage, setToastMessage] = useState('');
   const [showVictory, setShowVictory] = useState(false);
   const keySequenceRef = useRef([]);
 
-  // Accessibility: detect prefers-reduced-motion
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = (e) => setPrefersReducedMotion(e.matches);
-    media.addEventListener?.('change', onChange);
-    return () => media.removeEventListener?.('change', onChange);
-  }, []);
-
   // Konami code keyboard listener
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Don't trigger if user is typing into input or textarea
-      const tag = e.target.tagName.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) {
+      // Leave dialog and input keyboard controls alone.
+      const tag = e.target.tagName?.toLowerCase();
+      if (e.defaultPrevented || tag === 'input' || tag === 'textarea' || e.target.isContentEditable ||
+          document.querySelector('[role="dialog"], dialog[open]')) {
+        keySequenceRef.current = [];
         return;
       }
 
-      // Allow Esc key to deactivate CRT mode if active AND no modal dialog is currently open
       if (e.key === 'Escape' && active) {
-        const hasOpenDialog = typeof document !== 'undefined' && Boolean(document.querySelector('[role="dialog"]'));
-        if (!hasOpenDialog) {
-          onToggle(false);
-          setToastMessage('RETRO CRT MODE DEACTIVATED');
-          return;
-        }
+        onToggle(false);
+        setToastMessage('RETRO CRT MODE DEACTIVATED');
+        return;
       }
 
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -126,7 +110,7 @@ export default function CrtOverlay({ active, onToggle }) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [active, onToggle, prefersReducedMotion]);
+  }, [active, onToggle]);
 
   // Clear toast after 4 seconds
   useEffect(() => {
@@ -157,10 +141,10 @@ export default function CrtOverlay({ active, onToggle }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="konami-victory-title"
-          className="fixed inset-0 z-[130] grid place-items-center overflow-hidden bg-[#10110f]/95 px-4 py-8 text-center"
+          className="fixed inset-0 z-[130] grid place-items-center overflow-hidden bg-surface-inset/95 px-4 py-8 text-center"
           onClick={() => setShowVictory(false)}
         >
-          {!prefersReducedMotion && (
+          {!reducedMotion && (
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
               {Array.from({ length: 28 }, (_, index) => (
                 <span
@@ -175,7 +159,7 @@ export default function CrtOverlay({ active, onToggle }) {
               ))}
             </div>
           )}
-          <div className="relative w-full max-w-[680px] border-2 border-yellow bg-[#1e1f1c] px-5 py-9 shadow-[0_0_0_6px_rgba(166,226,46,0.12),0_0_60px_rgba(166,226,46,0.18)] sm:px-12 sm:py-14">
+          <div className="relative w-full max-w-[680px] border-2 border-yellow bg-surface px-5 py-9 shadow-[0_0_0_6px_rgb(var(--lime)_/_12%),0_0_60px_rgb(var(--lime)_/_18%)] sm:px-12 sm:py-14">
             <p className="mb-4 font-mono text-[10px] tracking-[0.28em] text-lime sm:text-xs">
               ★ SECRET TRANSMISSION UNLOCKED ★
             </p>
@@ -194,7 +178,7 @@ export default function CrtOverlay({ active, onToggle }) {
                 event.stopPropagation();
                 setShowVictory(false);
               }}
-              className="mt-6 min-h-[44px] border border-[#55564b] px-4 py-2 font-mono text-[10px] tracking-wider text-muted transition-colors hover:border-yellow hover:text-yellow focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow sm:mt-8"
+              className="mt-6 min-h-[44px] border border-line px-4 py-2 font-mono text-[10px] tracking-wider text-muted transition-colors hover:border-yellow hover:text-yellow focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow sm:mt-8"
             >
               PRESS ANY KEY OR CLICK TO CONTINUE
             </button>
@@ -207,15 +191,15 @@ export default function CrtOverlay({ active, onToggle }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-16 left-1/2 z-50 -translate-x-1/2 border border-yellow bg-[#1e1f1c] px-4 py-2.5 font-mono text-xs text-yellow shadow-[4px_4px_0_rgba(0,0,0,0.5)] flex items-center gap-2 max-w-[90vw]"
+          className="fixed bottom-16 left-1/2 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 border border-yellow bg-surface px-4 py-2.5 font-mono text-xs text-yellow shadow-panel"
         >
-          <Sparkles size={16} className={`text-lime shrink-0 ${prefersReducedMotion ? '' : 'animate-spin'}`} />
+          <Sparkles size={16} className={`text-lime shrink-0 ${reducedMotion ? '' : 'animate-spin'}`} />
           <span className="font-semibold">{toastMessage}</span>
         </div>
       )}
 
-      {/* Retro CRT Scanline Shader Elements (z-30, suppressed under prefers-reduced-motion) */}
-      {active && !prefersReducedMotion && (
+      {/* The CRT shader is static and independent of the motion preference. */}
+      {active && (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
@@ -252,14 +236,14 @@ export default function CrtOverlay({ active, onToggle }) {
 
       {/* Floating HUD Controller (z-50, Clickable) */}
       {active && (
-        <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 border border-[#58594e] bg-[#1e1f1c] px-3 py-1.5 font-mono text-[10px] text-lime shadow-panel">
-          <Monitor size={14} className={`text-lime ${prefersReducedMotion ? '' : 'animate-pulse'}`} />
-          <span>{prefersReducedMotion ? 'CRT ACTIVE [REDUCED MOTION]' : 'CRT FILTER ON'}</span>
+        <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 border border-line bg-surface px-3 py-1.5 font-mono text-[10px] text-lime shadow-panel">
+          <Monitor size={14} className={`text-lime ${reducedMotion ? '' : 'animate-pulse'}`} />
+          <span>CRT FILTER ON</span>
           <button
             type="button"
             onClick={() => onToggle(false)}
             aria-label="Deactivate CRT filter"
-            className="ml-2 inline-flex min-h-[44px] items-center gap-1.5 border border-[#48493e] bg-surface px-3 py-1.5 text-[9.5px] text-[#cbc9b9] hover:border-pink hover:text-pink focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow"
+            className="ml-2 inline-flex min-h-[44px] items-center gap-1.5 border border-line bg-surface-card px-3 py-1.5 text-[9.5px] text-ink-secondary hover:border-pink hover:text-pink focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow"
           >
             <X size={13} />
             <span>DISABLE [ESC]</span>

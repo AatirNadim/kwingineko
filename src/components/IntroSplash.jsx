@@ -16,7 +16,7 @@ const STEP_MS = 170;
 const FINAL_STEP_MS = 480;
 const EXIT_MS = 600;
 
-export default function IntroSplash() {
+export default function IntroSplash({ reducedMotion = false }) {
   const [visible, setVisible] = useState(() => {
     try {
       return !window.sessionStorage.getItem('portfolio-intro-seen');
@@ -28,21 +28,25 @@ export default function IntroSplash() {
   const [index, setIndex] = useState(0);
 
   const dismiss = useCallback(() => {
-    if (leaving) return;
     setLeaving(true);
     try { window.sessionStorage.setItem('portfolio-intro-seen', '1'); } catch { /* storage may be unavailable */ }
-    window.setTimeout(() => setVisible(false), EXIT_MS);
-  }, [leaving]);
+  }, []);
+
+  useEffect(() => {
+    if (!visible || !leaving) return undefined;
+    const timer = window.setTimeout(() => setVisible(false), EXIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [leaving, visible]);
 
   useEffect(() => {
     if (!visible) return undefined;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) {
       setVisible(false);
       try { window.sessionStorage.setItem('portfolio-intro-seen', '1'); } catch { /* storage may be unavailable */ }
       return undefined;
     }
+    if (leaving) return undefined;
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
@@ -67,9 +71,9 @@ export default function IntroSplash() {
       window.clearTimeout(timer);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [index, visible, dismiss]);
+  }, [index, visible, leaving, reducedMotion, dismiss]);
 
-  if (!visible) return null;
+  if (!visible || reducedMotion) return null;
 
   const greeting = GREETINGS[index];
 

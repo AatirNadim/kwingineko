@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Crosshair, Heart } from 'lucide-react';
+import DeskCatSprite from './DeskCatSprite.jsx';
 import PanelFrame from './PanelFrame.jsx';
 
 const LINES = [
@@ -15,109 +16,7 @@ const LINES = [
   'no mice were harmed making this site',
 ];
 
-function RefinedCat({ blinking }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 48 48"
-      className="h-[84px] w-[84px] select-none transition-transform duration-200"
-    >
-      {/* Soft ground contact */}
-      <ellipse cx="24" cy="44" rx="14" ry="2.5" fill="#141512" opacity="0.6" />
-
-      {/* Tail with ambient idle swish */}
-      <path
-        d="M32 38 C38 38 41 33 40 27 C39 25 36 26 37 28 C38 31 36 34 31 35"
-        fill="none"
-        stroke="#3c3e34"
-        strokeWidth="3"
-        strokeLinecap="round"
-        className="animate-tail-swish"
-      />
-
-      {/* Body */}
-      <path
-        d="M17 26 C15 31 14 39 16 42 C18 43 30 43 32 42 C34 39 33 31 31 26 Z"
-        fill="#2b2d24"
-        stroke="#3e4034"
-        strokeWidth="1.2"
-      />
-
-      {/* Chest bib */}
-      <path
-        d="M20 28 C22 28 26 28 28 28 C29 33 27 38 24 39 C21 38 19 33 20 28 Z"
-        fill="#f8f8f2"
-        opacity="0.9"
-      />
-
-      {/* Front Paws */}
-      <ellipse cx="20" cy="42" rx="3.2" ry="2" fill="#f8f8f2" stroke="#3e4034" strokeWidth="0.8" />
-      <ellipse cx="28" cy="42" rx="3.2" ry="2" fill="#f8f8f2" stroke="#3e4034" strokeWidth="0.8" />
-
-      {/* Collar with Bell */}
-      <path d="M18 27 Q24 30 30 27" fill="none" stroke="#f92672" strokeWidth="1.6" strokeLinecap="round" />
-      <circle cx="24" cy="29" r="1.8" fill="#e6db74" stroke="#2b2d24" strokeWidth="0.6" />
-
-      {/* Head */}
-      <path
-        d="M14 17 C13 24 16 27 24 27 C32 27 35 24 34 17 C34 11 31 11 24 11 C17 11 14 11 14 17 Z"
-        fill="#2b2d24"
-        stroke="#3e4034"
-        strokeWidth="1.2"
-      />
-
-      {/* Left Ear */}
-      <path d="M15 14 L12 5 L20 11 Z" fill="#2b2d24" stroke="#3e4034" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M15 13 L13.5 7 L18.5 11 Z" fill="#f92672" opacity="0.85" />
-
-      {/* Right Ear */}
-      <path d="M33 14 L36 5 L28 11 Z" fill="#2b2d24" stroke="#3e4034" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M33 13 L34.5 7 L29.5 11 Z" fill="#f92672" opacity="0.85" />
-
-      {/* Whiskers */}
-      <g stroke="#b4b19e" strokeWidth="0.8" opacity="0.75" strokeLinecap="round">
-        <line x1="11" y1="20" x2="6" y2="19" />
-        <line x1="11" y1="22" x2="6" y2="23" />
-        <line x1="37" y1="20" x2="42" y2="19" />
-        <line x1="37" y1="22" x2="42" y2="23" />
-      </g>
-
-      {/* Eyes */}
-      {blinking ? (
-        <g stroke="#f8f8f2" strokeWidth="1.6" strokeLinecap="round" fill="none">
-          <path d="M17 19 Q19.5 16.5 22 19" />
-          <path d="M26 19 Q28.5 16.5 31 19" />
-        </g>
-      ) : (
-        <g>
-          {/* Irises */}
-          <ellipse cx="19.5" cy="18" rx="2.8" ry="3.2" fill="#a6e22e" />
-          <ellipse cx="28.5" cy="18" rx="2.8" ry="3.2" fill="#a6e22e" />
-          {/* Pupils */}
-          <ellipse cx="19.5" cy="18" rx="1.3" ry="2.6" fill="#141512" />
-          <ellipse cx="28.5" cy="18" rx="1.3" ry="2.6" fill="#141512" />
-          {/* Catchlight */}
-          <circle cx="18.8" cy="16.8" r="0.9" fill="#f8f8f2" />
-          <circle cx="27.8" cy="16.8" r="0.9" fill="#f8f8f2" />
-        </g>
-      )}
-
-      {/* Nose */}
-      <polygon points="23,21 25,21 24,22.2" fill="#f92672" />
-
-      {/* Mouth */}
-      <path
-        d="M22 22.8 Q23 24 24 23 Q25 24 26 22.8"
-        fill="none"
-        stroke="#f8f8f2"
-        strokeWidth="0.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-export default function DeskCompanion({ followEnabled = false, onToggleFollow, catStatus = 'idle', hungry = false, onFeed }) {
+export default function DeskCompanion({ followEnabled = false, onToggleFollow, catStatus = 'idle', hungry = false, onFeed, appearance }) {
   const [petStreak, setPetStreak] = useState(0);
   const [feedProgress, setFeedProgress] = useState(0);
   const [line, setLine] = useState('');
@@ -214,7 +113,7 @@ export default function DeskCompanion({ followEnabled = false, onToggleFollow, c
       >
         <span className="absolute right-3 top-2 font-mono text-xs text-pink" aria-hidden="true">✦</span>
         <span className={`relative block ${hopping ? 'animate-cat-hop' : ''} ${kissing ? 'animate-cat-kiss' : ''}`}>
-          <RefinedCat blinking={blinking} />
+          <DeskCatSprite appearance={appearance} blinking={blinking} animateTail />
           {kissing && (
             <span aria-hidden="true" className="pointer-events-none absolute -right-2 -top-2 text-xl animate-heart-pop">
               ❤️

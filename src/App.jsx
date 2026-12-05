@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import ContactModal from './components/ContactModal.jsx';
 const DosPlayerModal = lazy(() => import('./components/DosPlayerModal.jsx'));
 import ContactSection from './components/ContactSection.jsx';
@@ -18,44 +18,112 @@ import IntroSplash from './components/IntroSplash.jsx';
 import CursorCat from './components/CursorCat.jsx';
 import CrtOverlay from './components/CrtOverlay.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
+import WorkstationSettings from './components/WorkstationSettings.jsx';
 import { initConsoleEasterEgg } from './utils/consoleEasterEgg.js';
 import { retroGames } from './data/games.js';
+import { applyWorkstationTheme } from './workstationThemes.js';
+import {
+  DEFAULT_WORKSTATION_SETTINGS,
+  fortuneAccent,
+  readWorkstationSettings,
+  saveWorkstationSettings,
+} from './workstationPreferences.js';
+
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
 export default function App() {
   const [active, setActive] = useState('home');
   const [navOpen, setNavOpen] = useState(false);
   const [time, setTime] = useState(new Date());
-  const [followCursor, setFollowCursor] = useState(false);
   const [catStatus, setCatStatus] = useState('idle');
   const [catHungry, setCatHungry] = useState(false);
   const [contactModalOpen, setContactModalOpen] = useState(false);
   const [activeDosGame, setActiveDosGame] = useState(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const [crtActive, setCrtActive] = useState(false);
+  const [settings, setSettings] = useState(readWorkstationSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [storageAvailable, setStorageAvailable] = useState(true);
+  const [luckyHex, setLuckyHex] = useState(null);
+  const [systemReducedMotion, setSystemReducedMotion] = useState(
+    () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
+  );
+  const reducedMotion = settings.motion === 'reduced' || systemReducedMotion;
   const isNavigatingRef = useRef(false);
   const navLockTimerRef = useRef(null);
+  const hungerTimerRef = useRef(null);
+  const commandTriggerRef = useRef(null);
+  const settingsTriggerRef = useRef(null);
+
+  const updateSettings = useCallback((patch) => {
+    setSettings((current) => ({ ...current, ...patch }));
+  }, []);
+
+  const setCrtActive = useCallback((crt) => updateSettings({ crt }), [updateSettings]);
+  const toggleCatFollow = useCallback(() => {
+    setSettings((current) => ({ ...current, followCursor: !current.followCursor }));
+  }, []);
+
+  const openCommandPalette = (event) => {
+    if (navOpen) return;
+    commandTriggerRef.current = event?.currentTarget ?? document.activeElement;
+    setCommandPaletteOpen(true);
+  };
+
+  const openSettings = (event) => {
+    settingsTriggerRef.current = event.currentTarget;
+    setNavOpen(false);
+    setSettingsOpen(true);
+  };
+
+  const openSettingsFromCommand = () => {
+    const commandTrigger = commandTriggerRef.current;
+    settingsTriggerRef.current = commandTrigger && commandTrigger !== document.body
+      ? commandTrigger
+      : Array.from(document.querySelectorAll('[data-workstation-settings-trigger]')).find(
+        (trigger) => trigger.getClientRects().length,
+      ) ?? null;
+    setCommandPaletteOpen(false);
+    setSettingsOpen(true);
+  };
+
+  useLayoutEffect(() => {
+    applyWorkstationTheme(settings.theme, settings.accent);
+  }, [settings.theme, settings.accent]);
+
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-reduced-motion', reducedMotion);
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    const media = window.matchMedia(REDUCED_MOTION_QUERY);
+    const update = (event) => setSystemReducedMotion(event.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    setStorageAvailable(saveWorkstationSettings(settings));
+  }, [settings]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setTime(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
 
-  // First hunger cue arrives 40 seconds after the page is ready; later cues return every five minutes.
   useEffect(() => {
-    let repeatTimer;
-    const firstTimer = window.setTimeout(() => {
-      setCatHungry(true);
-      repeatTimer = window.setInterval(() => setCatHungry(true), 5 * 60_000);
-    }, 40_000);
-    return () => {
-      window.clearTimeout(firstTimer);
-      if (repeatTimer) window.clearInterval(repeatTimer);
-    };
+    hungerTimerRef.current = window.setTimeout(() => setCatHungry(true), 40_000);
+    return () => window.clearTimeout(hungerTimerRef.current);
   }, []);
+
+  const feedCat = () => {
+    window.clearTimeout(hungerTimerRef.current);
+    setCatHungry(false);
+    hungerTimerRef.current = window.setTimeout(() => setCatHungry(true), 5 * 60_000);
+  };
 
   // A small synthesized audio note accompanies each hunger cue where browser audio is available.
   useEffect(() => {
-    if (!catHungry) return;
+    if (!catHungry || !settings.catSound) return;
     try {
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) return;
@@ -74,10 +142,10 @@ export default function App() {
       oscillator.stop(context.currentTime + 0.27);
       oscillator.onended = () => context.close();
     } catch { /* Audio may be unavailable or blocked until a visitor interacts. */ }
-  }, [catHungry]);
+  }, [catHungry, settings.catSound]);
 
   useEffect(() => {
-    if (!catHungry) return;
+    if (!catHungry || reducedMotion) return;
     const originalTitle = document.title;
     let showReminder = false;
     const timer = window.setInterval(() => {
@@ -88,35 +156,36 @@ export default function App() {
       window.clearInterval(timer);
       document.title = originalTitle;
     };
-  }, [catHungry]);
+  }, [catHungry, reducedMotion]);
 
   // Global keyboard shortcut listeners (Cmd+K / Ctrl+K and /)
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Suppress global shortcuts during active DOS game sessions or contact composer modal
-      if (activeDosGame !== null || contactModalOpen) {
+      if (activeDosGame !== null || contactModalOpen || settingsOpen || navOpen) {
         return;
       }
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setCommandPaletteOpen((prev) => !prev);
+        if (!commandPaletteOpen) commandTriggerRef.current = document.activeElement;
+        setCommandPaletteOpen(!commandPaletteOpen);
       } else if (e.key === '/' && !commandPaletteOpen) {
         const tag = e.target.tagName?.toLowerCase();
         if (tag !== 'input' && tag !== 'textarea' && !e.target.isContentEditable) {
           e.preventDefault();
+          commandTriggerRef.current = document.activeElement;
           setCommandPaletteOpen(true);
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [commandPaletteOpen, activeDosGame, contactModalOpen]);
+  }, [commandPaletteOpen, activeDosGame, contactModalOpen, settingsOpen, navOpen]);
 
   // DEVTOOLS easter egg and scrollspy for active directory item
   useEffect(() => {
     initConsoleEasterEgg({
-      onToggleCrt: () => setCrtActive((prev) => !prev),
+      onToggleCrt: () => setSettings((current) => ({ ...current, crt: !current.crt })),
       onLaunchArcade: () => setActiveDosGame(retroGames[0]),
       onOpenComposer: () => setContactModalOpen(true),
     });
@@ -193,15 +262,20 @@ export default function App() {
       isNavigatingRef.current = false;
     }, 900);
 
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+    document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' });
   };
 
   return (
     <>
-      <StarfieldBackground />
-      <IntroSplash />
-      <CursorCat active={followCursor} hungry={catHungry} onStatusChange={setCatStatus} />
+      <StarfieldBackground intensity={settings.starfield} reducedMotion={reducedMotion} theme={settings.theme} accent={settings.accent} />
+      <IntroSplash reducedMotion={reducedMotion} />
+      <CursorCat
+        active={settings.followCursor}
+        hungry={catHungry}
+        onStatusChange={setCatStatus}
+        reducedMotion={reducedMotion}
+        appearance={settings.catAppearance}
+      />
       <div className="relative z-[1] w-full pt-1 min-[380px]:pt-1 sm:pt-2 lg:pt-3">
         <a
           href="#main"
@@ -217,8 +291,9 @@ export default function App() {
             event.preventDefault();
             navigateTo('home');
           }}
-          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-          crtActive={crtActive}
+          onOpenCommandPalette={openCommandPalette}
+          onOpenSettings={openSettings}
+          crtActive={settings.crt}
           onToggleCrt={setCrtActive}
         />
         <div className="mx-auto grid w-[calc(100%-16px)] max-w-[1360px] grid-cols-1 items-start gap-3 pt-3 min-[380px]:w-[calc(100%-24px)] sm:w-[calc(100%-32px)] sm:gap-4 sm:pt-4 md:w-[calc(100%-48px)] lg:w-[calc(100%-64px)] lg:grid-cols-[200px_minmax(0,1fr)_258px] lg:gap-[22px] lg:pt-6">
@@ -230,21 +305,27 @@ export default function App() {
             onNavigate={navigateTo}
           />
           <main id="main" tabIndex="-1" className="main-container min-w-0 focus:outline-none">
-            <Introduction onExplore={() => navigateTo('work')} />
+            <Introduction onExplore={() => navigateTo('work')} reducedMotion={reducedMotion} />
             <ExperienceSection />
             <ProjectsSection />
             <ExpertiseSection />
-            <BlogSection />
+            <BlogSection reducedMotion={reducedMotion} />
             <CertificatesSection />
             <FaqSection onLaunchGame={(game) => setActiveDosGame(game)} />
             <ContactSection onOpenComposer={() => setContactModalOpen(true)} />
           </main>
           <PersonalSidebar
-            followEnabled={followCursor}
-            onToggleFollow={() => setFollowCursor((prev) => !prev)}
+            followEnabled={settings.followCursor}
+            onToggleFollow={toggleCatFollow}
             catStatus={catStatus}
             catHungry={catHungry}
-            onFeedCat={() => setCatHungry(false)}
+            catAppearance={settings.catAppearance}
+            onFeedCat={feedCat}
+            onOpenSettings={openSettings}
+            cookieSound={settings.cookieSound}
+            onCookieSoundChange={(cookieSound) => updateSettings({ cookieSound })}
+            onLuckyHex={setLuckyHex}
+            reducedMotion={reducedMotion}
           />
         </div>
         <SiteFooter
@@ -252,7 +333,7 @@ export default function App() {
             event.preventDefault();
             navigateTo('home');
           }}
-          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+          onOpenCommandPalette={openCommandPalette}
         />
         <ContactModal isOpen={contactModalOpen} onClose={() => setContactModalOpen(false)} />
         {activeDosGame && (
@@ -271,12 +352,23 @@ export default function App() {
           onNavigate={navigateTo}
           onLaunchArcade={() => setActiveDosGame(retroGames[0])}
           onToggleCrt={setCrtActive}
-          crtActive={crtActive}
-          onToggleCat={() => setFollowCursor((prev) => !prev)}
-          catFollowActive={followCursor}
+          crtActive={settings.crt}
+          onToggleCat={toggleCatFollow}
+          catFollowActive={settings.followCursor}
           onOpenComposer={() => setContactModalOpen(true)}
+          onOpenSettings={openSettingsFromCommand}
         />
-        <CrtOverlay active={crtActive} onToggle={setCrtActive} />
+        <WorkstationSettings
+          isOpen={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          settings={settings}
+          storageAvailable={storageAvailable}
+          onChange={updateSettings}
+          onReset={() => setSettings(DEFAULT_WORKSTATION_SETTINGS)}
+          luckyHex={fortuneAccent(luckyHex)}
+          returnFocusRef={settingsTriggerRef}
+        />
+        <CrtOverlay active={settings.crt} onToggle={setCrtActive} reducedMotion={reducedMotion} />
       </div>
     </>
   );

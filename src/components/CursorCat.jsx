@@ -1,36 +1,35 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { DEFAULT_CAT_APPEARANCE, getCatCoat, getCatSize } from '../catAppearance.js';
 
 const PIXELS = {
   k: '#141512', // Dark charcoal outline, pupil, shadow
-  b: '#252720', // Dark charcoal tuxedo coat
-  m: '#383b30', // Midtone charcoal fur
-  h: '#4d5142', // Subtle coat highlight
-  w: '#f8f8f2', // Crisp white bib, paws, muzzle, smiling eyes
+  v: '#f8f8f2', // Muzzle
   p: '#f92672', // Monokai pink collar and nose
   r: '#ff8a80', // Soft pink inner ear and cheek blush
   y: '#e6db74', // Monokai yellow bell
   e: '#a6e22e', // Monokai lime green eyes
 };
 
-// 24x24 Pixel Tuxedo Cat frames facing right:
+// 24x24 frames facing right. t/s mark tabby stripes, a/c mark patches,
+// and w marks the tuxedo bib and paws. f is the sitting cat's expression.
 // RUN_1: Stride extension (front paws reaching forward, hind legs extended back, arched tail)
 const RUN_1 = [
   '........................',
   '....kk..................',
   '...kmmk.................',
-  '...kmmk.........kk...kk.',
+  '...kssk.........kk...kk.',
   '..kmmk.........krk..krk.',
   '..kmmk........krmk.krmk.',
-  '...kmmk......kmmmmkmmmmk',
-  '....kmmk....kmmmmmmkekmk',
-  '.....kmmk..kbbmmmmmwwpkk',
+  '...kmmk......kmmsskmccmk',
+  '....kmmk....kmmcccmkekmk',
+  '.....kmmk..kbbccmmmvvpkk',
   '......kmmk..kbbmmmmbbkk.',
   '.......kmmk..kbbkkpyk...',
-  '......kbbbbk.kbbkwwk....',
-  '.....kbbhhhhhhhbbkwwwk..',
-  '....kbbbbbbbbbbbbkwwk...',
-  '...kbbbbk.kbbbbbbbbkbbk.',
-  '..kbbbbk...kbbbbbbbbkwwk',
+  '......kbaabk.kbbkwwk....',
+  '.....kaahhhhhhhtbkwwwk..',
+  '....kaaaabbtbbtbbkwwk...',
+  '...kbbaak.ktbbtbbbbkbbk.',
+  '..kbbbbk...kbbtbbbbbkwwk',
   '.kwwk.......kkbbbbbbkwwk',
   'kwwwk.........kkkkk...kk',
   '.kkk....................',
@@ -48,16 +47,16 @@ const RUN_2 = [
   '................kk...kk.',
   '...............krk..krk.',
   '.....kk.......krmk.krmk.',
-  '....kmmk.....kmmmmkmmmmk',
-  '...kmmk.....kmmmmmmkekmk',
-  '...kmmk....kbbmmmmmwwpkk',
+  '....kmmk.....kmmsskmccmk',
+  '...kssk.....kmmcccmkekmk',
+  '...kmmk....kbbccmmmvvpkk',
   '....kmmk....kbbmmmmbbkk.',
   '....kmmk.....kbbkkpyk...',
   '.....kmmk...kbbbkwwk....',
-  '......kmmkkbbhhhhkwwwk..',
-  '.....kbbbbbbbbbbbbkwwk..',
-  '....kbbbbbbbbbbbbbbkk...',
-  '......kbbbbk..kbbbbk....',
+  '......kmmkkbthhhhkwwwk..',
+  '.....kaaabbbtbbbtbkwwk..',
+  '....kbaaaabbtbbbtbbkk...',
+  '......kaabbk..kbtbbk....',
   '.......kbbk....kbbk.....',
   '.......kwwk....kwwk.....',
   '......kwwwk...kwwwk.....',
@@ -76,22 +75,22 @@ const CAUGHT = [
   '.......krk.....krk......',
   '......krmk....krmk......',
   '......krmkkkkkkrmk......',
-  '.....kmmhhhhhhhmmk......',
-  '....kmmmmmmmmmmmmmmk....',
-  '....kmmwwmmmmmmwwmmk....',
-  '...krmwmmwmmmmwmmwrmk...',
-  '...krmmmmmmmmmmmmmrmk...',
-  '....kmmmmwwppwwmmmmk....',
-  '.....kmmmwwwwwwmmmk.....',
+  '.....kmmhhhhhhhcck......',
+  '....kmmmmmsmsmscccmk....',
+  '....kmmffmmmmmmffcck....',
+  '...krmfmmfmmmmfmmfrmk...',
+  '...krmssmmmmmmmmssrmk...',
+  '....kmmmmvvppvvmmmmk....',
+  '.....kmmmvvvvvvmmmk.....',
   '......kpppppypppk.......',
   '.....kbbkwwwwwwkbbk.....',
-  '....kbbbkmwwwwmkbbbk....',
-  '...kbbbbkmwwwwmkbbbbk...',
-  '...kbbbbkbbkkbbkbbbbk...',
+  '....kaabkmwwwwmkbttk....',
+  '...kaaabkmwwwwmkbtbbk...',
+  '...kaabbkbbkkbbkttbbk...',
   '...kbbbbkwwkkwwkbbbbk...',
-  '..kkbbbbkwwkkwwkbbbbk...',
+  '..kkbttbkwwkkwwkttbbk...',
   '.kmmkbbbkwwkkwwkbbbkk...',
-  '.kmmkkbbkwwkkwwkbbk.....',
+  '.ksskkbbkwwkkwwkbbk.....',
   '..kmmkkkkwwkkwwkkk......',
   '...kkk...kk..kk.........',
   '........................',
@@ -100,18 +99,37 @@ const CAUGHT = [
 const FRAMES = { RUN_1, RUN_2, CAUGHT };
 const BUBBLE_TEXTS = ['♥ gotcha!', 'meow!'];
 const SPEED = 160; // pixels per second
+const RUN_FRAME_DISTANCE = 32; // pixels traveled per animation frame
 const CATCH_RADIUS = 28;
 const RESUME_RADIUS = 34;
-const CAT_HALF_SIZE = 24;
+const REDUCED_MOTION_OFFSET = 24;
 
-function PixelSprite({ frame }) {
+const PixelSprite = memo(function PixelSprite({ frame, appearance }) {
   const rows = FRAMES[frame] || CAUGHT;
+  const coat = getCatCoat(appearance.coat);
+  const { pattern } = appearance;
+  const { cursor: size } = getCatSize(appearance.size);
+  const fur = coat.id === 'charcoal' ? '#252720' : coat.fur;
+  const colors = {
+    ...PIXELS,
+    b: fur,
+    m: coat.mid,
+    h: coat.highlight,
+    f: coat.face,
+    w: pattern === 'tuxedo' ? PIXELS.v : fur,
+    t: pattern === 'tabby' ? coat.marking : fur,
+    s: pattern === 'tabby' ? coat.marking : coat.mid,
+    a: pattern === 'patches' ? coat.marking : fur,
+    c: pattern === 'patches' ? coat.marking : coat.mid,
+  };
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"
       shapeRendering="crispEdges"
-      className="h-[48px] w-[48px] [image-rendering:pixelated]"
+      width={size}
+      height={size}
+      className="[image-rendering:pixelated]"
     >
       {rows.flatMap((row, y) =>
         [...row].map((pixel, x) =>
@@ -122,19 +140,26 @@ function PixelSprite({ frame }) {
               y={y}
               width="1"
               height="1"
-              fill={PIXELS[pixel]}
+              fill={colors[pixel]}
             />
           )
         )
       )}
     </svg>
   );
-}
+});
 
-export default function CursorCat({ active = false, hungry = false, onStatusChange }) {
+export default function CursorCat({
+  active = false,
+  hungry = false,
+  onStatusChange,
+  reducedMotion = false,
+  appearance = DEFAULT_CAT_APPEARANCE,
+}) {
+  const catHalfSize = getCatSize(appearance.size).cursor / 2;
   const [pos, setPos] = useState(() => ({
-    x: typeof window !== 'undefined' ? Math.max(CAT_HALF_SIZE, window.innerWidth - 80) : 100,
-    y: typeof window !== 'undefined' ? Math.max(CAT_HALF_SIZE, window.innerHeight - 80) : 100,
+    x: typeof window !== 'undefined' ? Math.max(catHalfSize, window.innerWidth - 80) : 100,
+    y: typeof window !== 'undefined' ? Math.max(catHalfSize, window.innerHeight - 80) : 100,
   }));
   const [frame, setFrame] = useState('CAUGHT');
   const [facingLeft, setFacingLeft] = useState(false);
@@ -149,7 +174,7 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
   const statusRef = useRef('idle');
   const isCaughtRef = useRef(false);
   const isObservingRef = useRef(false);
-  const runAnimTimerRef = useRef(0);
+  const runDistanceRef = useRef(0);
   const currentFrameRef = useRef('CAUGHT');
   const rafRef = useRef(null);
   const lastTimeRef = useRef(null);
@@ -171,19 +196,49 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
     }
   };
 
+  const updateRunFrame = (from, to) => {
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    if (distance === 0) return;
+
+    if (currentFrameRef.current === 'CAUGHT') {
+      currentFrameRef.current = 'RUN_1';
+      runDistanceRef.current = 0;
+      setFrame('RUN_1');
+    }
+
+    runDistanceRef.current += distance;
+    const framesAdvanced = Math.floor(runDistanceRef.current / RUN_FRAME_DISTANCE);
+    if (framesAdvanced > 0) {
+      runDistanceRef.current %= RUN_FRAME_DISTANCE;
+      if (framesAdvanced % 2 === 1) {
+        const nextFrame = currentFrameRef.current === 'RUN_1' ? 'RUN_2' : 'RUN_1';
+        currentFrameRef.current = nextFrame;
+        setFrame(nextFrame);
+      }
+    }
+  };
+
   useEffect(() => {
     if (!active) {
       setCatStatus('idle');
       return;
     }
 
-    const reduceMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let prefersReducedMotion = reduceMotionQuery.matches;
+    if (reducedMotion) {
+      currentFrameRef.current = 'CAUGHT';
+      setFrame('CAUGHT');
+    }
 
-    const onMotionChange = (e) => {
-      prefersReducedMotion = e.matches;
+    const keepInView = (x, y) => ({
+      x: Math.max(catHalfSize, Math.min(window.innerWidth - catHalfSize, x)),
+      y: Math.max(catHalfSize, Math.min(window.innerHeight - catHalfSize, y)),
+    });
+
+    const keepCatInView = () => {
+      const current = posRef.current;
+      const next = keepInView(current.x, current.y);
+      if (next.x !== current.x || next.y !== current.y) setPos(next);
     };
-    reduceMotionQuery.addEventListener?.('change', onMotionChange);
 
     const handlePointerMove = (e) => {
       mouseRef.current = {
@@ -229,8 +284,10 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
     window.addEventListener('mousemove', handlePointerMove, { passive: true });
     window.addEventListener('touchmove', handleTouchMove, { passive: true });
     window.addEventListener('touchstart', handleTouchMove, { passive: true });
+    window.addEventListener('resize', keepCatInView);
     document.addEventListener('mouseleave', handleMouseLeave);
     document.addEventListener('mouseenter', handleMouseEnter);
+    keepCatInView();
 
     lastTimeRef.current = performance.now();
 
@@ -311,19 +368,21 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
           targetX = Math.max(pLeft, Math.min(pRight, mouse.x));
         }
 
-        targetX = Math.max(CAT_HALF_SIZE, Math.min(window.innerWidth - CAT_HALF_SIZE, targetX));
-        targetY = Math.max(CAT_HALF_SIZE, Math.min(window.innerHeight - CAT_HALF_SIZE, targetY));
+        const target = keepInView(targetX, targetY);
+        targetX = target.x;
+        targetY = target.y;
       }
 
-      if (prefersReducedMotion) {
+      if (reducedMotion) {
         if (isMouseInPortrait) {
           isCaughtRef.current = false;
           setIsCaught(false);
           setCatStatus('observing');
-          setPos({ x: targetX, y: targetY });
+          if (targetX !== currentPos.x || targetY !== currentPos.y) {
+            setPos({ x: targetX, y: targetY });
+          }
           const portraitCenterX = (portraitRect.left + portraitRect.right) / 2;
           setFacingLeft(targetX > portraitCenterX);
-          setFrame('CAUGHT');
           rafRef.current = requestAnimationFrame(loop);
           return;
         }
@@ -342,11 +401,11 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
           setIsCaught(false);
           setCatStatus('stalking');
           // Gently jump position near cursor without running animation
-          const clampedX = Math.max(CAT_HALF_SIZE, Math.min(window.innerWidth - CAT_HALF_SIZE, mouse.x + 24));
-          const clampedY = Math.max(CAT_HALF_SIZE, Math.min(window.innerHeight - CAT_HALF_SIZE, mouse.y + 24));
-          setPos({ x: clampedX, y: clampedY });
+          const next = keepInView(mouse.x + REDUCED_MOTION_OFFSET, mouse.y + REDUCED_MOTION_OFFSET);
+          if (next.x !== currentPos.x || next.y !== currentPos.y) {
+            setPos(next);
+          }
         }
-        setFrame('CAUGHT');
         rafRef.current = requestAnimationFrame(loop);
         return;
       }
@@ -394,13 +453,11 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
 
         // Moving towards boundary perimeter
         const step = Math.min(SPEED * dt, tdist);
-        let nextX = currentPos.x + (tdx / tdist) * step;
-        let nextY = currentPos.y + (tdy / tdist) * step;
-
-        const clampedX = Math.max(CAT_HALF_SIZE, Math.min(window.innerWidth - CAT_HALF_SIZE, nextX));
-        const clampedY = Math.max(CAT_HALF_SIZE, Math.min(window.innerHeight - CAT_HALF_SIZE, nextY));
-
-        setPos({ x: clampedX, y: clampedY });
+        const next = keepInView(
+          currentPos.x + (tdx / tdist) * step,
+          currentPos.y + (tdy / tdist) * step,
+        );
+        setPos(next);
 
         if (tdx < -1) {
           setFacingLeft(true);
@@ -408,13 +465,7 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
           setFacingLeft(false);
         }
 
-        runAnimTimerRef.current += dt * 1000;
-        if (runAnimTimerRef.current >= 120) {
-          runAnimTimerRef.current = 0;
-          const nextFrame = currentFrameRef.current === 'RUN_1' ? 'RUN_2' : 'RUN_1';
-          currentFrameRef.current = nextFrame;
-          setFrame(nextFrame);
-        }
+        updateRunFrame(currentPos, next);
 
         rafRef.current = requestAnimationFrame(loop);
         return;
@@ -473,10 +524,8 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
       }
 
       // Viewport boundary clamping
-      const clampedX = Math.max(CAT_HALF_SIZE, Math.min(window.innerWidth - CAT_HALF_SIZE, nextX));
-      const clampedY = Math.max(CAT_HALF_SIZE, Math.min(window.innerHeight - CAT_HALF_SIZE, nextY));
-
-      setPos({ x: clampedX, y: clampedY });
+      const next = keepInView(nextX, nextY);
+      setPos(next);
 
       // Flip orientation based on horizontal travel
       if (dx < -1) {
@@ -485,14 +534,8 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
         setFacingLeft(false);
       }
 
-      // Toggle between RUN_1 and RUN_2 every 120ms
-      runAnimTimerRef.current += dt * 1000;
-      if (runAnimTimerRef.current >= 120) {
-        runAnimTimerRef.current = 0;
-        const nextFrame = currentFrameRef.current === 'RUN_1' ? 'RUN_2' : 'RUN_1';
-        currentFrameRef.current = nextFrame;
-        setFrame(nextFrame);
-      }
+      // Advance the stride only as the cat actually moves.
+      updateRunFrame(currentPos, next);
 
       rafRef.current = requestAnimationFrame(loop);
     };
@@ -506,11 +549,11 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
       window.removeEventListener('mousemove', handlePointerMove);
       window.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('touchstart', handleTouchMove);
+      window.removeEventListener('resize', keepCatInView);
       document.removeEventListener('mouseleave', handleMouseLeave);
       document.removeEventListener('mouseenter', handleMouseEnter);
-      reduceMotionQuery.removeEventListener?.('change', onMotionChange);
     };
-  }, [active, hungry]);
+  }, [active, hungry, reducedMotion, catHalfSize]);
 
   if (!active) return null;
 
@@ -522,7 +565,7 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
       style={{
         left: 0,
         top: 0,
-        transform: `translate3d(${pos.x - CAT_HALF_SIZE}px, ${pos.y - CAT_HALF_SIZE}px, 0)`,
+        transform: `translate3d(${pos.x - catHalfSize}px, ${pos.y - catHalfSize}px, 0)`,
       }}
     >
       <div className={`relative select-none ${hungry ? 'pointer-events-auto' : 'pointer-events-none'}`}>
@@ -531,7 +574,7 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
             role="status"
             aria-live="polite"
             className={`pointer-events-none absolute max-w-[160px] whitespace-nowrap bg-[#f8f8f2] text-[#141512] font-mono text-[9px] px-1.5 py-0.5 border border-[#141512] shadow-[2px_2px_0_#f92672] ${
-              pos.y < 46 ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
+              pos.y < catHalfSize + 22 ? 'top-full mt-1.5' : 'bottom-full mb-1.5'
             } ${
               pos.x < 80
                 ? 'left-0'
@@ -551,9 +594,9 @@ export default function CursorCat({ active = false, hungry = false, onStatusChan
               aria-label="Show where to feed the hungry cursor cat"
               className="block cursor-pointer rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#e6db74]"
             >
-              <PixelSprite frame={frame} />
+              <PixelSprite frame={frame} appearance={appearance} />
             </button>
-          ) : <PixelSprite frame={frame} />}
+          ) : <PixelSprite frame={frame} appearance={appearance} />}
         </div>
       </div>
     </div>

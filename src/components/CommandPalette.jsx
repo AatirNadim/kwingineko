@@ -3,6 +3,7 @@ import {
   Search,
   Terminal,
   Monitor,
+  SlidersHorizontal,
   Gamepad2,
   Mail,
   Copy,
@@ -30,6 +31,7 @@ export default function CommandPalette({
   onToggleCat,
   catFollowActive,
   onOpenComposer,
+  onOpenSettings,
 }) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -40,6 +42,14 @@ export default function CommandPalette({
   // Command definitions
   const commands = useMemo(
     () => [
+      {
+        id: 'act-settings',
+        category: 'WORKSTATION ACTIONS',
+        label: 'Open Workstation Settings',
+        keywords: 'display theme color palette accent motion sound starfield',
+        icon: SlidersHorizontal,
+        action: onOpenSettings,
+      },
       // Navigation
       {
         id: 'nav-home',
@@ -236,6 +246,7 @@ export default function CommandPalette({
       catFollowActive,
       copiedEmail,
       onOpenComposer,
+      onOpenSettings,
     ]
   );
 
@@ -247,7 +258,8 @@ export default function CommandPalette({
       (cmd) =>
         cmd.label.toLowerCase().includes(q) ||
         cmd.category.toLowerCase().includes(q) ||
-        cmd.shortcut.toLowerCase().includes(q)
+        cmd.shortcut?.toLowerCase().includes(q) ||
+        cmd.keywords?.includes(q)
     );
   }, [query, commands]);
 
@@ -305,22 +317,22 @@ export default function CommandPalette({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[620px] border border-[#58594e] bg-[#1e1f1c] shadow-[0_20px_50px_rgba(0,0,0,0.85)] animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-[620px] border border-line bg-surface shadow-[0_20px_50px_rgba(0,0,0,0.85)] animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Title Bar */}
-        <div className="flex items-center justify-between border-b border-[#36372f] bg-[#252621] px-3 py-2 font-mono text-[10px] tracking-wider text-muted sm:px-4">
+        <div className="flex items-center justify-between border-b border-line-subtle bg-surface-well px-3 py-2 font-mono text-[10px] tracking-wider text-muted sm:px-4">
           <div className="flex items-center gap-2 text-lime">
             <Terminal size={14} />
             <span>COMMAND_PALETTE // WORKSTATION OS</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-[#88846f] hidden sm:inline">[ESC] to exit</span>
+            <span className="text-muted-dim hidden sm:inline">[ESC] to exit</span>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close command palette"
-              className="grid min-h-[36px] min-w-[36px] place-items-center p-1.5 text-[#939180] transition-colors hover:text-pink focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow"
+              className="grid min-h-[36px] min-w-[36px] place-items-center p-1.5 text-muted transition-colors hover:text-pink focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow"
             >
               <X size={16} />
             </button>
@@ -328,7 +340,7 @@ export default function CommandPalette({
         </div>
 
         {/* Search Input Bar */}
-        <div className="relative border-b border-[#36372f] bg-[#181916]">
+        <div className="relative border-b border-line-subtle bg-canvas">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono text-sm text-pink">
             &gt;_
           </span>
@@ -340,7 +352,7 @@ export default function CommandPalette({
             onKeyDown={handleKeyDown}
             placeholder="Search commands, navigate sections, trigger easter eggs..."
             aria-label="Command search prompt"
-            className="h-12 w-full bg-transparent pl-9 pr-4 font-mono text-xs text-ink placeholder-[#79786a] focus:outline-none"
+            className="h-12 w-full bg-transparent pl-9 pr-4 font-mono text-xs text-ink placeholder-muted-dim focus:outline-none"
           />
         </div>
 
@@ -351,9 +363,9 @@ export default function CommandPalette({
           className="max-h-[380px] overflow-y-auto p-2 font-mono text-xs"
         >
           {filteredCommands.length === 0 ? (
-            <div className="p-6 text-center text-[#88846f]">
+            <div className="p-6 text-center text-muted-dim">
               <p className="text-yellow text-xs">NO COMMANDS MATCHING &ldquo;{query}&rdquo;</p>
-              <p className="mt-1 text-[10px]">Try searching for &quot;work&quot;, &quot;arcade&quot;, &quot;cat&quot;, or &quot;crt&quot;.</p>
+              <p className="mt-1 text-[10px]">Try searching for &quot;work&quot;, &quot;settings&quot;, &quot;arcade&quot;, or &quot;cat&quot;.</p>
             </div>
           ) : (
             filteredCommands.map((cmd, idx) => {
@@ -370,8 +382,8 @@ export default function CommandPalette({
                   onMouseEnter={() => setSelectedIndex(idx)}
                   className={`flex ${cmd.informational ? 'cursor-default' : 'cursor-pointer'} items-center justify-between gap-3 border px-3 py-2.5 transition-colors ${
                     isSelected
-                      ? 'border-pink/50 bg-[#36272c] text-ink'
-                      : 'border-transparent text-[#c7c5b7] hover:bg-[#252621]'
+                      ? 'border-pink/50 bg-pink/10 text-ink'
+                      : 'border-transparent text-ink-secondary hover:bg-surface-well'
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -381,7 +393,7 @@ export default function CommandPalette({
                     />
                     <div className="min-w-0">
                       <span className="block truncate text-xs">{cmd.label}</span>
-                      <span className="block text-[8.5px] text-[#88846f]">{cmd.category}</span>
+                      <span className="block text-[8.5px] text-muted-dim">{cmd.category}</span>
                     </div>
                   </div>
 
@@ -390,7 +402,7 @@ export default function CommandPalette({
                       className={`border px-1.5 py-0.5 text-[8.5px] ${
                         isSelected
                           ? 'border-pink/40 bg-pink/20 text-pink'
-                          : 'border-[#43443a] bg-[#1a1b18] text-[#939180]'
+                          : 'border-line bg-canvas text-muted'
                       }`}
                     >
                       {cmd.shortcut}
@@ -404,10 +416,10 @@ export default function CommandPalette({
         </div>
 
         {/* Footer Quick Shortcuts */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#36372f] bg-[#1a1b18] px-3 py-2 font-mono text-[9px] text-[#88846f]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle bg-canvas px-3 py-2 font-mono text-[9px] text-muted-dim">
           <div className="flex items-center gap-3">
-            <span><kbd className="border border-[#43443a] bg-[#252621] px-1 text-ink">↑</kbd> <kbd className="border border-[#43443a] bg-[#252621] px-1 text-ink">↓</kbd> navigate</span>
-            <span><kbd className="border border-[#43443a] bg-[#252621] px-1 text-ink">↵</kbd> select</span>
+            <span><kbd className="border border-line bg-surface-well px-1 text-ink">↑</kbd> <kbd className="border border-line bg-surface-well px-1 text-ink">↓</kbd> navigate</span>
+            <span><kbd className="border border-line bg-surface-well px-1 text-ink">↵</kbd> select</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             <span>SURPRISE: <span className="font-semibold text-lime">FAQ #09</span></span>

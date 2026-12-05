@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { navigation } from '../data/portfolio.js';
 import PixelZoro from './PixelZoro.jsx';
@@ -41,7 +41,7 @@ export default function NavigationRail({ open, onClose, active, time, onNavigate
   }, [open, onClose]);
 
   // Lock body scroll when mobile drawer is open
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) {
       const prev = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
@@ -54,9 +54,9 @@ export default function NavigationRail({ open, onClose, active, time, onNavigate
   return (
     <>
       {/* 1. Desktop Persistent Sticky Rail (>= 1024px) */}
-      <aside className="hidden lg:flex lg:sticky lg:top-6 lg:self-start lg:max-h-[calc(100vh-48px)] lg:min-h-[calc(100vh-190px)] lg:overflow-y-auto lg:flex-col lg:border-0 lg:border-r lg:border-[#4a4a40]/25 lg:bg-transparent lg:py-[10px] lg:pr-[14px] lg:pl-0 [scrollbar-width:thin] [scrollbar-color:#45463e_transparent] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:bg-[#45463e] [&::-webkit-scrollbar-track]:bg-transparent">
+      <aside className="hidden lg:flex lg:sticky lg:top-6 lg:self-start lg:max-h-[calc(100vh-48px)] lg:min-h-[calc(100vh-190px)] lg:overflow-y-auto lg:flex-col lg:border-0 lg:border-r lg:border-line/25 lg:bg-transparent lg:py-[10px] lg:pr-[14px] lg:pl-0 [scrollbar-width:thin] [scrollbar-color:rgb(var(--line))_transparent] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:bg-line [&::-webkit-scrollbar-track]:bg-transparent">
         <div className="flex justify-between border-b border-line px-[10px] pb-[13px] font-mono text-[10.5px] tracking-wider text-muted">
-          DIRECTORY <span className="text-[#9d9b89]">01—0{navigation.length}</span>
+          DIRECTORY <span className="text-muted">01—0{navigation.length}</span>
         </div>
         <nav aria-label="Main desktop navigation" className="grid grid-cols-1 gap-[3px] pt-[10px]">
           {navigation.map(([id, number, label], idx) => (
@@ -72,11 +72,11 @@ export default function NavigationRail({ open, onClose, active, time, onNavigate
                 onClick={() => onNavigate(id)}
                 className={`w-full group flex items-center gap-3 border border-l-2 px-[10px] py-[11px] text-left text-xs transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow ${
                   active === id
-                    ? 'border-[#55564b] border-l-pink bg-focus text-ink font-semibold shadow-[2px_2px_0_rgba(0,0,0,0.3)]'
-                    : 'border-transparent border-l-transparent bg-transparent text-[#c7c5b7] hover:border-line-subtle hover:border-l-transparent hover:bg-focus hover:text-ink'
+                    ? 'border-line border-l-pink bg-focus text-ink font-semibold shadow-[2px_2px_0_rgba(0,0,0,0.3)]'
+                    : 'border-transparent border-l-transparent bg-transparent text-ink-secondary hover:border-line-subtle hover:border-l-transparent hover:bg-focus hover:text-ink'
                 }`}
               >
-                <span className={`font-mono text-[11px] ${active === id ? 'font-bold text-pink' : 'text-[#9d9b89]'}`}>
+                <span className={`font-mono text-[11px] ${active === id ? 'font-bold text-pink' : 'text-muted'}`}>
                   {number}
                 </span>
                 <span>{label}</span>
@@ -88,7 +88,7 @@ export default function NavigationRail({ open, onClose, active, time, onNavigate
         <ZoroWrongWayMarker />
         <div className="mt-auto hidden md:block">
           <div className="flex items-center gap-[10px] border-y border-line px-[9px] py-[13px]">
-            <div className="grid h-[31px] w-[31px] place-items-center bg-[#37382f] font-display text-[17px] font-semibold text-lime">
+            <div className="grid h-[31px] w-[31px] place-items-center bg-focus font-display text-[17px] font-semibold text-lime">
               a<span className="text-pink">.</span>
             </div>
             <div>
@@ -98,7 +98,7 @@ export default function NavigationRail({ open, onClose, active, time, onNavigate
           </div>
           <div className="px-[9px] py-[17px]">
             <span className="font-mono text-[10px] font-semibold tracking-wider text-muted">/// CURRENT FOCUS</span>
-            <p className="mb-0 mt-[7px] text-xs leading-[1.6] text-[#dedccd]">
+            <p className="mb-0 mt-[7px] text-xs leading-[1.6] text-ink-secondary">
               Making complex systems easier to understand, change, and operate.
             </p>
           </div>
@@ -133,9 +133,9 @@ export default function NavigationRail({ open, onClose, active, time, onNavigate
           {/* Drawer Panel */}
           <div className="relative z-10 mt-2 flex max-h-[88vh] w-full max-w-[420px] flex-col border border-line bg-surface shadow-[6px_6px_0_rgba(0,0,0,0.5)]">
             {/* Header */}
-            <div className="flex h-[46px] items-center justify-between border-b border-line bg-[#292a25] px-3.5">
+            <div className="flex h-[46px] items-center justify-between border-b border-line bg-surface-well px-3.5">
               <span className="font-mono text-[10.5px] tracking-wider text-muted">
-                DIRECTORY <span className="text-[#9d9b89]">01—0{navigation.length}</span>
+                DIRECTORY <span className="text-muted">01—0{navigation.length}</span>
               </span>
               <button
                 onClick={onClose}
@@ -164,11 +164,11 @@ export default function NavigationRail({ open, onClose, active, time, onNavigate
                       onClick={() => onNavigate(id)}
                       className={`w-full flex min-h-[44px] items-center gap-3 border px-3.5 py-3 text-left text-xs transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow ${
                         active === id
-                          ? 'border-pink bg-focus text-ink font-medium shadow-[2px_2px_0_#f9267240]'
-                          : 'border-[#3f4037] bg-[#22231e] text-[#c7c5b7] hover:border-line hover:bg-focus hover:text-ink'
+                          ? 'border-pink bg-focus text-ink font-medium shadow-[2px_2px_0_rgb(var(--pink)/0.25)]'
+                          : 'border-line bg-surface-card text-ink-secondary hover:bg-focus hover:text-ink'
                       }`}
                     >
-                      <span className={`font-mono text-[11px] font-bold ${active === id ? 'text-pink' : 'text-[#9d9b89]'}`}>
+                      <span className={`font-mono text-[11px] font-bold ${active === id ? 'text-pink' : 'text-muted'}`}>
                         {number}
                       </span>
                       <span className="tracking-wide text-[13px]">{label}</span>

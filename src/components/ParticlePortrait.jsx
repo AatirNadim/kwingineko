@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
  * - Dynamic column calibration maintains silky 60fps across low-power mobile viewports.
  * - Touch coordinates tracked relative to canvas bounding box with impulse waves on touch start.
  */
-export default function ParticlePortrait({ className = '' }) {
+export default function ParticlePortrait({ className = '', reducedMotion = false }) {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const imageRef = useRef(null);
@@ -22,6 +22,7 @@ export default function ParticlePortrait({ className = '' }) {
   const [imageFailed, setImageFailed] = useState(false);
   const [coords, setCoords] = useState({ x: 0, y: 0, active: false, isTouch: false });
   const [particleCount, setParticleCount] = useState(0);
+  const cursorActive = coords.active && !reducedMotion;
 
   // Animation and physics state stored in refs to avoid React re-render overhead
   const stateRef = useRef({
@@ -33,8 +34,28 @@ export default function ParticlePortrait({ className = '' }) {
     dpr: 1,
     rafId: null,
     isSleeping: false,
-    needsRender: true,
+    ringColor: 'rgba(166, 226, 46, 0.2)',
+    crosshairColor: 'rgba(249, 38, 114, 0.25)',
   });
+
+  const drawStill = useCallback(() => {
+    const context = canvasRef.current?.getContext('2d');
+    if (!context) return;
+    const { particles, width, height, dpr } = stateRef.current;
+    context.save();
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.clearRect(0, 0, width, height);
+    for (const particle of particles) {
+      context.fillStyle = particle.color;
+      context.fillRect(
+        Math.round(particle.originX - particle.w * 0.5),
+        Math.round(particle.originY - particle.h * 0.5),
+        particle.w,
+        particle.h,
+      );
+    }
+    context.restore();
+  }, []);
 
   // Build the particle grid from the cropped image data
   const initParticles = useCallback((img, canvasWidth, canvasHeight) => {
@@ -122,11 +143,19 @@ export default function ParticlePortrait({ className = '' }) {
 
     stateRef.current.particles = newParticles;
     setParticleCount(newParticles.length);
-    stateRef.current.needsRender = true;
-  }, []);
+    if (reducedMotion) drawStill();
+  }, [drawStill, reducedMotion]);
 
   // Main animation loop
   useEffect(() => {
+    if (reducedMotion) {
+      stateRef.current.pointer.active = false;
+      stateRef.current.shockwaves.length = 0;
+      setCoords({ x: 0, y: 0, active: false, isTouch: false });
+      drawStill();
+      return;
+    }
+
     let active = true;
 
     const canvas = canvasRef.current;
@@ -148,21 +177,6 @@ export default function ParticlePortrait({ className = '' }) {
         if (sw.radius > sw.maxRadius || sw.intensity < 0.05) {
           shockwaves.splice(i, 1);
         }
-      }
-
-      // Respect prefers-reduced-motion for accessibility
-      const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (prefersReducedMotion) {
-        ctx.save();
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, width, height);
-        for (let i = 0; i < particles.length; i++) {
-          const p = particles[i];
-          ctx.fillStyle = p.color;
-          ctx.fillRect(Math.round(p.originX - p.w * 0.5), Math.round(p.originY - p.h * 0.5), p.w, p.h);
-        }
-        ctx.restore();
-        return;
       }
 
       let totalMovement = 0;
@@ -261,7 +275,7 @@ export default function ParticlePortrait({ className = '' }) {
       // Draw subtle retro aperture target ring at cursor if active
       if (pointer.active) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(166, 226, 46, 0.2)'; // Monokai lime
+        ctx.strokeStyle = state.ringColor;
         ctx.lineWidth = 1;
         ctx.setLineDash([3, 4]);
         ctx.beginPath();
@@ -270,7 +284,7 @@ export default function ParticlePortrait({ className = '' }) {
 
         // Crosshair ticks
         const tick = 5;
-        ctx.strokeStyle = 'rgba(249, 38, 114, 0.25)'; // Monokai pink
+        ctx.strokeStyle = state.crosshairColor;
         ctx.setLineDash([]);
         ctx.beginPath();
         ctx.moveTo(pointer.x - tick, pointer.y);
@@ -295,7 +309,7 @@ export default function ParticlePortrait({ className = '' }) {
         cancelAnimationFrame(stateRef.current.rafId);
       }
     };
-  }, []);
+  }, [drawStill, reducedMotion]);
 
   // Resize and initialize canvas when container dimensions or image changes
   const updateDimensions = useCallback(() => {
@@ -345,25 +359,27 @@ export default function ParticlePortrait({ className = '' }) {
     };
   }, [updateDimensions]);
 
+  const activatePointer = (x, y, isTouch) => {
+    const state = stateRef.current;
+    if (!state.pointer.active) {
+      const styles = getComputedStyle(document.documentElement);
+      const lime = styles.getPropertyValue('--lime').trim() || '166 226 46';
+      const pink = styles.getPropertyValue('--pink').trim() || '249 38 114';
+      state.ringColor = `rgb(${lime} / 0.2)`;
+      state.crosshairColor = `rgb(${pink} / 0.25)`;
+    }
+    state.pointer.x = x;
+    state.pointer.y = y;
+    state.pointer.active = true;
+    state.isSleeping = false;
+    setCoords({ x: Math.round(x), y: Math.round(y), active: true, isTouch });
+  };
+
   // Pointer event handlers (Mouse / Stylus)
   const handlePointerMove = (e) => {
     if (e.pointerType === 'touch') return; // Handled by touch events
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    stateRef.current.pointer.x = x;
-    stateRef.current.pointer.y = y;
-    stateRef.current.pointer.active = true;
-
-    setCoords({ x: Math.round(x), y: Math.round(y), active: true, isTouch: false });
-
-    // Wake up physics loop if asleep
-    if (stateRef.current.isSleeping) {
-      stateRef.current.isSleeping = false;
-    }
+    const rect = canvasRef.current.getBoundingClientRect();
+    activatePointer(e.clientX - rect.left, e.clientY - rect.top, false);
   };
 
   const handlePointerLeave = () => {
@@ -404,10 +420,7 @@ export default function ParticlePortrait({ className = '' }) {
     const x = touch.clientX - rect.left;
     const y = touch.clientY - rect.top;
 
-    stateRef.current.pointer.x = x;
-    stateRef.current.pointer.y = y;
-    stateRef.current.pointer.active = true;
-    stateRef.current.isSleeping = false;
+    activatePointer(x, y, true);
 
     // Touch tap shockwave impulse
     stateRef.current.shockwaves.push({
@@ -419,7 +432,6 @@ export default function ParticlePortrait({ className = '' }) {
       intensity: 0.9,
     });
 
-    setCoords({ x: Math.round(x), y: Math.round(y), active: true, isTouch: true });
   };
 
   const handleTouchMove = (e) => {
@@ -431,14 +443,7 @@ export default function ParticlePortrait({ className = '' }) {
     const x = touch.clientX - rect.left;
     const y = touch.clientY - rect.top;
 
-    stateRef.current.pointer.x = x;
-    stateRef.current.pointer.y = y;
-    stateRef.current.pointer.active = true;
-    if (stateRef.current.isSleeping) {
-      stateRef.current.isSleeping = false;
-    }
-
-    setCoords({ x: Math.round(x), y: Math.round(y), active: true, isTouch: true });
+    activatePointer(x, y, true);
   };
 
   const handleTouchEnd = () => {
@@ -457,13 +462,13 @@ export default function ParticlePortrait({ className = '' }) {
           <div className="flex items-center gap-1.5 text-ink-secondary">
             <span
               className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                coords.active ? 'bg-pink' : 'bg-lime'
+                cursorActive ? 'bg-pink' : 'bg-lime'
               }`}
             />
             <span className="font-semibold text-ink">AATIR / 001</span>
           </div>
           <div className="flex items-center gap-2 text-[9px] text-muted">
-            <span className="text-lime">{coords.active ? (coords.isTouch ? 'TOUCH DISPERSE' : 'INTERACTION') : 'LIVE MESH'}</span>
+            <span className="text-lime">{reducedMotion ? 'STATIC MESH' : cursorActive ? (coords.isTouch ? 'TOUCH DISPERSE' : 'INTERACTION') : 'LIVE MESH'}</span>
             <span className="hidden sm:inline text-muted-dim">|</span>
             <span className="hidden sm:inline text-yellow">{particleCount ? `${particleCount} PTS` : 'LOADING'}</span>
           </div>
@@ -473,19 +478,19 @@ export default function ParticlePortrait({ className = '' }) {
         {/* touch-pan-y allows unhindered vertical page scrolling on mobile */}
         <div
           ref={containerRef}
-          onPointerMove={handlePointerMove}
-          onPointerLeave={handlePointerLeave}
-          onClick={handleClick}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onTouchCancel={handleTouchEnd}
-          className="relative aspect-[4/5] w-full cursor-crosshair overflow-hidden bg-surface-well select-none touch-pan-y"
+          onPointerMove={reducedMotion ? undefined : handlePointerMove}
+          onPointerLeave={reducedMotion ? undefined : handlePointerLeave}
+          onClick={reducedMotion ? undefined : handleClick}
+          onTouchStart={reducedMotion ? undefined : handleTouchStart}
+          onTouchMove={reducedMotion ? undefined : handleTouchMove}
+          onTouchEnd={reducedMotion ? undefined : handleTouchEnd}
+          onTouchCancel={reducedMotion ? undefined : handleTouchEnd}
+          className={`relative aspect-[4/5] w-full overflow-hidden bg-surface-well select-none touch-pan-y ${reducedMotion ? '' : 'cursor-crosshair'}`}
         >
           {/* Underlayer: Retro Monokai Calibrated Pixel & Phosphor Mesh */}
           <div
             className={`pointer-events-none absolute inset-0 z-0 overflow-hidden will-change-[opacity] transition-opacity duration-300 ease-out ${
-              coords.active ? 'opacity-85' : 'opacity-30'
+              cursorActive ? 'opacity-85' : 'opacity-30'
             }`}
           >
             {/* Base photographic portrait with warm Monokai color grading */}
@@ -493,7 +498,7 @@ export default function ParticlePortrait({ className = '' }) {
               ref={imageRef}
               src="/assets/aatir-portrait.png"
               alt="Portrait of Aatir Nadim"
-              fetchPriority="high"
+              fetchpriority="high"
               decoding="async"
               width="953"
               height="1651"
@@ -556,13 +561,13 @@ export default function ParticlePortrait({ className = '' }) {
         <div className="mt-1.5 flex items-center justify-between px-1 font-mono text-[9px] tracking-wider text-muted">
           <div className="flex items-center gap-2">
             <span className="text-muted-dim">
-              {coords.active
+              {reducedMotion ? 'MOTION: REDUCED' : cursorActive
                 ? `${coords.isTouch ? 'TOUCH' : 'CURSOR'}: X:${String(coords.x).padStart(3, '0')} Y:${String(coords.y).padStart(3, '0')}`
                 : 'CURSOR: HOVER / TOUCH'}
             </span>
           </div>
           <div className="text-right text-pink font-medium">
-            {coords.active ? 'DISPERSION ACTIVE' : 'REPEL: READY'}
+            {reducedMotion ? 'REPEL: OFF' : cursorActive ? 'DISPERSION ACTIVE' : 'REPEL: READY'}
           </div>
         </div>
       </div>

@@ -25,10 +25,10 @@
   animation: arcade-confetti-fall 3s steps(12) both;
 }
 
-.arcade-confetti-0 { background: #a6e22e; }
-.arcade-confetti-1 { width: 9px; height: 9px; background: #f92672; }
-.arcade-confetti-2 { background: #e6db74; }
-.arcade-confetti-3 { width: 6px; height: 14px; background: #ae81ff; }
+.arcade-confetti-0 { background: rgb(var(--lime)); }
+.arcade-confetti-1 { width: 9px; height: 9px; background: rgb(var(--pink)); }
+.arcade-confetti-2 { background: rgb(var(--yellow)); }
+.arcade-confetti-3 { width: 6px; height: 14px; background: rgb(var(--violet)); }
 
 @keyframes cat-kiss {
   0%, 100% { transform: scale(1) rotate(0); }
@@ -55,6 +55,19 @@
   .animate-heart-pop {
     animation-duration: 0.01ms;
   }
+}
+
+html[data-reduced-motion] {
+  scroll-behavior: auto;
+}
+
+[data-reduced-motion],
+[data-reduced-motion] *,
+[data-reduced-motion] *::before,
+[data-reduced-motion] *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
 }
 
 @keyframes tail-swish {
@@ -233,7 +246,7 @@
   [role='switch'],
   [role='tab'] {
     touch-action: manipulation;
-    -webkit-tap-highlight-color: rgba(166, 226, 46, 0.18);
+    -webkit-tap-highlight-color: rgb(var(--lime) / 0.18);
   }
 }
 

@@ -27,7 +27,7 @@ import {
 import SectionHeading from './SectionHeading.jsx';
 import { getCachedImageUrl } from '../utils/imageUrl.js';
 
-export default function BlogSection() {
+export default function BlogSection({ reducedMotion = false }) {
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -147,7 +147,7 @@ export default function BlogSection() {
   useEffect(() => {
     if (activeItemRef.current && slidingRailRef.current && viewMode === 'featured') {
       activeItemRef.current.scrollIntoView({
-        behavior: 'smooth',
+        behavior: reducedMotion ? 'instant' : 'smooth',
         inline: 'center',
         block: 'nearest',
       });
@@ -165,7 +165,7 @@ export default function BlogSection() {
     setViewMode('featured');
     // Scroll smoothly to carousel container for immediate user focus
     if (carouselRef.current) {
-      carouselRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      carouselRef.current.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'nearest' });
     }
   };
 
@@ -821,7 +821,7 @@ export default function BlogSection() {
                         type="button"
                         onClick={() => {
                           if (slidingRailRef.current) {
-                            slidingRailRef.current.scrollBy({ left: -220, behavior: 'smooth' });
+                            slidingRailRef.current.scrollBy({ left: -220, behavior: reducedMotion ? 'instant' : 'smooth' });
                           }
                         }}
                         aria-label="Scroll rail left"
@@ -833,7 +833,7 @@ export default function BlogSection() {
                         type="button"
                         onClick={() => {
                           if (slidingRailRef.current) {
-                            slidingRailRef.current.scrollBy({ left: 220, behavior: 'smooth' });
+                            slidingRailRef.current.scrollBy({ left: 220, behavior: reducedMotion ? 'instant' : 'smooth' });
                           }
                         }}
                         aria-label="Scroll rail right"

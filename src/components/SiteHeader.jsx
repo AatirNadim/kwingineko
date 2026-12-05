@@ -1,4 +1,4 @@
-import { Menu, X, Terminal, FileText, Monitor } from 'lucide-react';
+import { Menu, X, Terminal, FileText, Monitor, SlidersHorizontal } from 'lucide-react';
 
 export default function SiteHeader({
   time,
@@ -6,6 +6,7 @@ export default function SiteHeader({
   onToggleNavigation,
   onHome,
   onOpenCommandPalette,
+  onOpenSettings,
   crtActive = false,
   onToggleCrt,
 }) {
@@ -28,21 +29,18 @@ export default function SiteHeader({
               </div>
             </a>
 
-            {/* Action Controls: Mobile CRT Toggle + Mobile Command Trigger + Hamburger */}
+            {/* Mobile settings, commands, and navigation */}
             <div className="flex shrink-0 items-center gap-1.5 min-[360px]:gap-2 lg:hidden">
               <button
                 type="button"
-                onClick={() => onToggleCrt?.(!crtActive)}
-                aria-label={crtActive ? 'Deactivate retro CRT phosphor filter' : 'Activate retro CRT phosphor filter'}
-                aria-pressed={crtActive}
-                title={crtActive ? 'CRT Filter: ON' : 'CRT Filter: OFF'}
-                className={`hidden min-[360px]:grid h-11 w-11 min-h-[44px] min-w-[44px] place-items-center border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow ${
-                  crtActive
-                    ? 'border-lime bg-lime/10 text-lime'
-                    : 'border-line bg-surface text-muted hover:bg-focus hover:text-ink'
-                }`}
+                onClick={onOpenSettings}
+                aria-label="Workstation settings"
+                aria-haspopup="dialog"
+                data-workstation-settings-trigger
+                title="Workstation settings"
+                className="grid h-11 w-11 shrink-0 place-items-center border border-line bg-surface text-lime transition-colors hover:border-lime/60 hover:bg-focus focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow"
               >
-                <Monitor size={18} className={crtActive ? 'animate-pulse motion-reduce:animate-none text-lime' : ''} />
+                <SlidersHorizontal size={18} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -70,11 +68,11 @@ export default function SiteHeader({
                 type="button"
                 onClick={onOpenCommandPalette}
                 aria-label="Open command palette (Cmd+K)"
-                className="inline-flex min-h-[32px] items-center gap-1.5 border border-[#43443a] bg-[#1a1b18] px-2.5 py-1 text-[9.5px] text-[#c2c0af] transition hover:border-lime hover:text-lime focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow"
+                className="inline-flex min-h-[32px] items-center gap-1.5 border border-line bg-canvas px-2.5 py-1 text-[9.5px] text-ink-secondary transition hover:border-lime hover:text-lime focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow"
               >
                 <Terminal size={12} className="text-lime" />
                 <span>COMMANDS</span>
-                <kbd className="border border-[#4c4d42] bg-[#252621] px-1 text-[8.5px] text-ink">⌘K</kbd>
+                <kbd className="border border-line bg-surface-well px-1 text-[8.5px] text-ink">⌘K</kbd>
               </button>
               <button
                 type="button"
@@ -85,10 +83,10 @@ export default function SiteHeader({
                 className={`inline-flex min-h-[32px] items-center gap-1.5 border px-2.5 py-1 text-[9.5px] font-mono transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow ${
                   crtActive
                     ? 'border-lime bg-lime/15 text-lime font-semibold'
-                    : 'border-[#43443a] bg-[#1a1b18] text-[#c2c0af] hover:border-lime hover:text-lime'
+                    : 'border-line bg-canvas text-ink-secondary hover:border-lime hover:text-lime'
                 }`}
               >
-                <Monitor size={12} className={crtActive ? 'text-lime animate-pulse motion-reduce:animate-none' : 'text-[#88846f]'} />
+                <Monitor size={12} className={crtActive ? 'text-lime animate-pulse motion-reduce:animate-none' : 'text-muted-dim'} />
                 <span>CRT: {crtActive ? 'ON' : 'OFF'}</span>
               </button>
               <a
@@ -96,7 +94,7 @@ export default function SiteHeader({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="View Resume PDF"
-                className="inline-flex min-h-[32px] items-center gap-1.5 border border-[#43443a] bg-[#1a1b18] px-2.5 py-1 text-[9.5px] text-[#c2c0af] transition hover:border-lime hover:text-lime focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow"
+                className="inline-flex min-h-[32px] items-center gap-1.5 border border-line bg-canvas px-2.5 py-1 text-[9.5px] text-ink-secondary transition hover:border-lime hover:text-lime focus-visible:outline focus-visible:outline-2 focus-visible:outline-yellow"
               >
                 <FileText size={12} className="opacity-80" />
                 <span>CV.PDF</span>

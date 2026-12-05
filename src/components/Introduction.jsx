@@ -1,7 +1,7 @@
 import { ArrowDownRight, FileText, ExternalLink } from 'lucide-react';
 import ParticlePortrait from './ParticlePortrait.jsx';
 
-export default function Introduction({ onExplore }) {
+export default function Introduction({ onExplore, reducedMotion = false }) {
   return (
     <section id="home" className="border-b border-line px-3 py-6 sm:px-5 sm:py-8 md:pl-6">
       {/* Section Header */}
@@ -29,7 +29,7 @@ export default function Introduction({ onExplore }) {
           <div className="mt-6 flex flex-wrap items-center gap-3 sm:gap-4">
             <button
               onClick={onExplore}
-              className="inline-flex min-h-[44px] items-center gap-2 border border-pink bg-pink px-4 py-2.5 font-mono text-xs sm:text-[12.5px] font-bold tracking-wide text-surface transition select-none hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[3px_3px_0_#f9267270] active:translate-x-0 active:translate-y-0 active:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow"
+              className="inline-flex min-h-[44px] items-center gap-2 border border-pink bg-pink px-4 py-2.5 font-mono text-xs sm:text-[12.5px] font-bold tracking-wide text-surface transition select-none hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[3px_3px_0_rgb(var(--pink)/0.44)] active:translate-x-0 active:translate-y-0 active:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow"
             >
               EXPLORE SELECTED WORK <ArrowDownRight size={15} />
             </button>
@@ -37,7 +37,7 @@ export default function Introduction({ onExplore }) {
               href="https://resume.aatirnadim.dev"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center gap-2 border border-line bg-surface px-4 py-2.5 font-mono text-xs sm:text-[12.5px] font-semibold tracking-wide text-ink-secondary transition select-none hover:border-lime hover:text-lime hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[3px_3px_0_#a6e22e40] active:translate-x-0 active:translate-y-0 active:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow"
+              className="inline-flex min-h-[44px] items-center gap-2 border border-line bg-surface px-4 py-2.5 font-mono text-xs sm:text-[12.5px] font-semibold tracking-wide text-ink-secondary transition select-none hover:border-lime hover:text-lime hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[3px_3px_0_rgb(var(--lime)/0.25)] active:translate-x-0 active:translate-y-0 active:shadow-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow"
             >
               <FileText size={14} className="opacity-80" />
               <span>RÉSUMÉ [PDF]</span>
@@ -57,8 +57,8 @@ export default function Introduction({ onExplore }) {
         </div>
 
         {/* Interactive Particle Dispersion Portrait Component */}
-        <aside id="hero-portrait" aria-label="Interactive Portrait" className="mx-auto w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[420px]">
-          <ParticlePortrait />
+        <aside id="hero-portrait" aria-label={reducedMotion ? 'Portrait' : 'Interactive portrait'} className="mx-auto w-full max-w-[300px] sm:max-w-[360px] lg:max-w-[420px]">
+          <ParticlePortrait reducedMotion={reducedMotion} />
         </aside>
       </div>
     </section>
