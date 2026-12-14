@@ -37,6 +37,19 @@ Available package scripts:
 
 There is a unit-test file for the arcade runtime cache at `src/utils/arcadeCache.test.js`, but no test script is currently declared in `package.json`.
 
+## Branding assets
+
+`public/favicon.svg` is the canonical vector logo. Use it for scalable website graphics; do not upscale the PNG derivatives. After changing the SVG, regenerate the raster assets from the vector (requires Inkscape and ImageMagick):
+
+```sh
+inkscape public/favicon.svg --export-background='#1e1f1c' --export-background-opacity=1 --export-width=512 --export-height=512 --export-filename=public/favicon.png
+inkscape public/favicon.svg --export-background='#1e1f1c' --export-background-opacity=1 --export-width=180 --export-height=180 --export-filename=public/apple-touch-icon.png
+inkscape public/favicon.svg --export-background='#1e1f1c' --export-background-opacity=1 --export-width=1200 --export-height=1200 --export-filename=public/assets/site-icon-preview.png
+magick public/favicon.png -define icon:auto-resize=48,32,16 public/favicon.ico
+```
+
+The SVG is the preferred browser favicon; the 512px PNG and multi-size ICO provide fallbacks. The 180px PNG is the Apple touch icon. The 1200px square PNG is used for Open Graph and Twitter cards; keep the Open Graph dimensions in `index.html` synchronized with it.
+
 ## What the site contains
 
 The central page is composed in `src/App.jsx`. Its primary navigation follows these sections:
